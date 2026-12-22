@@ -47,6 +47,7 @@ def update_me():
         user.ai_summary_opt_in = data["ai_summary_opt_in"]
     if "location" in data:
         loc = data["location"]
+        old_place = (user.latitude, user.longitude)
         if loc is None:
             user.latitude = user.longitude = user.place_name = None
         else:
@@ -61,6 +62,9 @@ def update_me():
                 return jsonify(error="place_name must be text up to 120 characters."), 400
             user.latitude, user.longitude = lat, lon
             user.place_name = place.strip() if place else None
+        if (user.latitude, user.longitude) != old_place:
+            # Cached weather belongs to the old area; any client (web or phone app) gets fresh weather.
+            db.session.execute(db.delete(DailyWeather).where(DailyWeather.user_id == user.id))
     db.session.commit()
     return jsonify(user=user.to_dict())
 

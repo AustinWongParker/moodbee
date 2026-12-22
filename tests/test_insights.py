@@ -6,7 +6,7 @@ import pytest
 from app import weather
 from app.api import insights as ins
 from app.models import DailyWeather, MoodEntry, Tag, User, db
-from conftest import sign_in
+from conftest import csrf, sign_in
 
 
 def add_entries(app, email, days, mood_for=None, tags_for=None, note_for=None, weather_for=None):
@@ -187,3 +187,19 @@ def test_only_own_data(app, client):
     assert data["totals"]["days"] == 3 and data["totals"]["average"] == 5.0
     assert data["weather"]["days"] == 0
     assert all(w["word"] != "secret" for w in data["keywords"]["bad"] + data["keywords"]["good"])
+
+
+def test_moving_area_clears_cached_weather_via_patch_me(client, app):
+    """The phone app only uses PATCH /api/me, so changing area there must drop old weather too."""
+    from datetime import date
+    from app.models import DailyWeather, User, db
+    sign_in(client, "mover@example.com")
+    with app.app_context():
+        user = db.session.execute(db.select(User).filter_by(email="mover@example.com")).scalar_one()
+        db.session.add(DailyWeather(user_id=user.id, date=date(2026, 12, 1), temp_high_c=10, temp_low_c=2))
+        db.session.commit()
+    r = client.patch("/api/me", json={"location": {"latitude": 51.5, "longitude": -0.12, "place_name": "London"}},
+                     headers={"X-CSRF-Token": csrf(client)})
+    assert r.status_code == 200
+    with app.app_context():
+        assert db.session.execute(db.select(DailyWeather)).first() is None
