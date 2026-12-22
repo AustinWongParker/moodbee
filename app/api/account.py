@@ -3,16 +3,27 @@
 GET    /api/me          profile
 PATCH  /api/me          {timezone?, ai_summary_opt_in?, location?: {latitude, longitude, place_name} | null}
 DELETE /api/me          {confirm: true}  deletes the account and all of its data
-GET    /api/me/export   everything we hold about the user, as JSON
+GET    /api/me/export   everything we hold about the user, as JSON (sign-ins listed without their tokens)
 """
 from zoneinfo import available_timezones
 
 from flask import Blueprint, jsonify, request
 
 from ..auth import current_user, login_required, set_session_cookie, uses_bearer
-from ..models import AiSummary, DailyWeather, MoodEntry, Tag, db, utcnow
+from ..extensions import limiter
+from ..models import AiSummary, AuthToken, DailyWeather, MoodEntry, Tag, db, utcnow
+from .auth import forget_sign_in_data
 
 bp = Blueprint("account", __name__, url_prefix="/api/me")
+
+
+def _user_key():
+    user = current_user()
+    return f"user:{user.id}" if user else request.remote_addr or "anon"
+
+
+def _iso(moment):
+    return moment.isoformat() + "Z" if moment else None
 
 
 def round_coordinate(value, limit: float) -> float | None:
@@ -30,6 +41,7 @@ def me():
 
 @bp.patch("")
 @login_required
+@limiter.limit("30 per hour", key_func=_user_key)  # each change of area makes weather be fetched again
 def update_me():
     user = current_user()
     data = request.get_json(silent=True)
@@ -75,7 +87,9 @@ def delete_me():
     data = request.get_json(silent=True)
     if not isinstance(data, dict) or data.get("confirm") is not True:
         return jsonify(error='To delete your account, send {"confirm": true}.'), 400
-    db.session.delete(current_user())
+    user = current_user()
+    forget_sign_in_data(user.email)
+    db.session.delete(user)
     db.session.commit()
     response = jsonify(ok=True)
     return response if uses_bearer() else set_session_cookie(response, None)
@@ -89,13 +103,19 @@ def export():
     def rows(model, order):
         return db.session.execute(db.select(model).where(model.user_id == user.id).order_by(*order)).scalars().all()
 
+    sessions = [
+        {"kind": t.kind, "label": t.label, "created_at": _iso(t.created_at), "last_used_at": _iso(t.last_used_at),
+         "expires_at": _iso(t.expires_at)}
+        for t in rows(AuthToken, (AuthToken.created_at,))
+    ]
     data = {
         "exported_at": utcnow().isoformat() + "Z",
-        "user": user.to_dict(),
+        "user": {**user.to_dict(), "last_login_at": _iso(user.last_login_at)},
+        "sessions": sessions,
         "entries": [e.to_dict() for e in rows(MoodEntry, (MoodEntry.date, MoodEntry.slot))],
         "tags": [t.to_dict() for t in rows(Tag, (Tag.name,))],
         "weather": [w.to_dict() for w in rows(DailyWeather, (DailyWeather.date,))],
-        "ai_summaries": [s.to_dict() for s in rows(AiSummary, (AiSummary.period_start,))],
+        "ai_summaries": [s.to_dict() for s in rows(AiSummary, (AiSummary.period_start,)) if s.text],
     }
     response = jsonify(data)
     response.headers["Content-Disposition"] = 'attachment; filename="moodbee-export.json"'

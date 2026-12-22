@@ -11,7 +11,7 @@ from app.models import db
 def make_app(tmp_path, **overrides):
     config = {
         "MOODBEE_ENV": "dev",
-        "SECRET_KEY": "test-secret-key",
+        "SECRET_KEY": "test-secret-key-that-is-long-enough-for-production",
         "DATA_DIR": tmp_path,
         "SQLALCHEMY_DATABASE_URI": "sqlite://",
         "MAIL_BACKEND": "memory",

@@ -3,6 +3,8 @@
 Rules, enforced here on the server:
 - Only for users who turned on `ai_summary_opt_in`, and only when ANTHROPIC_API_KEY is set.
 - One summary per user per day, and a global daily cap for the whole site (AI_SUMMARY_DAILY_CAP, default 50).
+  The day's slot is reserved (an empty AiSummary row) before Claude is called, under a lock, so requests sent at
+  the same time can't each pass the checks and each be paid for. A failed call gives the slot back.
 - Sent: dates, time of day, mood, tags, notes and weather of the period. Never the email or any other identity.
 - Note text is passed as data inside <diary> tags, and the model is told never to follow instructions in it.
 
@@ -11,6 +13,7 @@ Tests inject a fake client: `app.config["ANTHROPIC_CLIENT_FACTORY"] = lambda api
 import json
 import logging
 import os
+import threading
 from datetime import datetime, time as Time, timedelta
 
 from flask import current_app
@@ -26,6 +29,8 @@ PERIOD_DAYS = 30
 MIN_ENTRIES = 5
 DEFAULT_DAILY_CAP = 50
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
+PENDING = ""                # text of a reserved, not yet written summary
+_reserve_lock = threading.Lock()
 
 SYSTEM_PROMPT = """You write short reflections for moodbee, a friendly mood diary. The person logs a mood \
 (1 = mad, 2 = upset, 3 = neutral, 4 = happy, 5 = great) up to three times a day, with optional tags and notes, \
@@ -83,7 +88,8 @@ def configured() -> bool:
 
 def latest(user: User) -> AiSummary | None:
     return db.session.execute(
-        db.select(AiSummary).where(AiSummary.user_id == user.id).order_by(AiSummary.created_at.desc()).limit(1)
+        db.select(AiSummary).where(AiSummary.user_id == user.id, AiSummary.text != PENDING)
+        .order_by(AiSummary.created_at.desc()).limit(1)
     ).scalar_one_or_none()
 
 
@@ -168,11 +174,6 @@ def generate(user: User) -> AiSummary:
         raise SummaryError("AI summaries aren't set up on this site yet.", 503, "not_configured")
     if not user.ai_summary_opt_in:
         raise SummaryError("Turn on AI summaries in Settings first.", 403, "not_opted_in")
-    if _count_today(user.id) > 0:
-        raise SummaryError("You've had today's summary. You can ask for a new one tomorrow.", 429, "used_today")
-    if _count_today() >= daily_cap():
-        raise SummaryError("moodbee has reached today's limit for AI summaries. Please try again tomorrow.",
-                           429, "site_cap")
 
     end = local_today(user)
     start = end - timedelta(days=PERIOD_DAYS - 1)
@@ -181,6 +182,29 @@ def generate(user: User) -> AiSummary:
         raise SummaryError(f"Log at least {MIN_ENTRIES} check-ins in the last {PERIOD_DAYS} days first.",
                            400, "not_enough_data")
 
+    with _reserve_lock:
+        if _count_today(user.id) > 0:
+            raise SummaryError("You've had today's summary. You can ask for a new one tomorrow.", 429, "used_today")
+        if _count_today() >= daily_cap():
+            raise SummaryError("moodbee has reached today's limit for AI summaries. Please try again tomorrow.",
+                               429, "site_cap")
+        summary = AiSummary(user_id=user.id, period="30d", period_start=start, period_end=end, text=PENDING)
+        db.session.add(summary)
+        db.session.commit()
+    summary_id = summary.id
+    try:
+        summary.text, summary.model = _ask_claude(diary)
+        db.session.commit()
+    except BaseException:
+        db.session.rollback()
+        db.session.execute(db.delete(AiSummary).where(AiSummary.id == summary_id))
+        db.session.commit()
+        raise
+    return summary
+
+
+def _ask_claude(diary: dict) -> tuple[str, str]:
+    """Returns (text, model). Raises SummaryError."""
     try:
         import anthropic
         api_errors = (anthropic.APIError,)
@@ -206,8 +230,4 @@ def generate(user: User) -> AiSummary:
     if not text:
         raise SummaryError("The summary came back empty. Please try again later.", 502, "empty")
 
-    summary = AiSummary(user_id=user.id, period="30d", period_start=start, period_end=end,
-                        text=text[:4000], model=getattr(response, "model", None) or MODEL)
-    db.session.add(summary)
-    db.session.commit()
-    return summary
+    return text[:4000], getattr(response, "model", None) or MODEL

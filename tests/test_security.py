@@ -263,4 +263,4 @@ def test_migration_matches_models(tmp_path):
         upgrade()
         tables = set(db.inspect(db.engine).get_table_names())
     assert {"user", "login_code", "auth_token", "mood_entry", "tag", "entry_tag", "daily_weather",
-            "ai_summary", "alembic_version"} <= tables
+            "ai_summary", "sign_in_event", "alembic_version"} <= tables

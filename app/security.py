@@ -5,7 +5,8 @@ Every POST/PUT/PATCH/DELETE to /api must send the same value in the `X-CSRF-Toke
 (`web/js/api.js` does this). A cross-site page can neither read that cookie nor set that header.
 Skipped only for requests that cannot come from a cross-site page:
 - with an `Authorization` header (phone app bearer tokens; no cookies are used for those), or
-- with an `X-Moodbee-Client` header (the phone app signing in; custom headers need CORS, which is off).
+- with an `X-Moodbee-Client` header on the two sign-in routes only (the phone app signing in; custom headers
+  need CORS, which is off). Anywhere else the header changes nothing, so it can never stand in for the token.
 State-changing API requests must also send JSON (forms can't) and, if the browser sends an Origin, it must be ours.
 """
 import hashlib
@@ -18,6 +19,7 @@ CSRF_COOKIE = "mb_csrf"
 CSRF_HEADER = "X-CSRF-Token"
 APP_CLIENT_HEADER = "X-Moodbee-Client"
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
+APP_SIGN_IN_PATHS = {"/api/auth/start", "/api/auth/verify"}
 
 
 def _sign(value: str) -> str:
@@ -58,7 +60,9 @@ def check_request():
         return jsonify(error="Cross-site request blocked."), 403
     if request.content_length and not request.is_json:
         return jsonify(error="Send JSON (Content-Type: application/json)."), 415
-    if "Authorization" in request.headers or APP_CLIENT_HEADER in request.headers:
+    if "Authorization" in request.headers:
+        return None  # bearer token: app/auth.py then ignores cookies, so nothing a browser sends by itself counts
+    if APP_CLIENT_HEADER in request.headers and request.path in APP_SIGN_IN_PATHS:
         return None
     cookie = request.cookies.get(CSRF_COOKIE)
     header = request.headers.get(CSRF_HEADER)
@@ -92,9 +96,12 @@ def add_headers(response):
     h["Referrer-Policy"] = "strict-origin-when-cross-origin"
     h["Permissions-Policy"] = "geolocation=(self), camera=(), microphone=(), payment=(), usb=()"
     h["Cross-Origin-Opener-Policy"] = "same-origin"
+    h["Cross-Origin-Resource-Policy"] = "same-origin"
     if current_app.config["MOODBEE_ENV"] == "production":
         h["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
-    if request.path.startswith("/api/"):
+    if request.path.startswith("/api/") or response.mimetype == "text/html":
+        # API answers hold personal data. Pages are kept out of the browser's caches too (and its back/forward
+        # cache), so after signing out on a shared computer, Back can't bring a diary page back.
         h["Cache-Control"] = "no-store"
     token = csrf_token()
     if request.cookies.get(CSRF_COOKIE) != token:
