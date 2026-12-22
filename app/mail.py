@@ -48,7 +48,8 @@ def send(to: str, subject: str, text: str, html: str | None = None) -> None:
         except requests.RequestException as exc:
             raise MailFailed(str(exc)) from exc
         if r.status_code >= 300:
-            current_app.logger.error("Resend error %s: %s", r.status_code, r.text[:300])
+            # Only the status: Resend's reply can repeat the recipient's address, which logs must not keep.
+            current_app.logger.error("Resend error %s", r.status_code)
             raise MailFailed(f"Resend returned {r.status_code}")
     else:
         raise MailNotConfigured("Email sending isn't set up (RESEND_API_KEY is missing).")

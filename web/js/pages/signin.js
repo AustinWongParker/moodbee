@@ -10,10 +10,18 @@ const emailError = document.getElementById("email-error");
 const codeError = document.getElementById("code-error");
 const status = document.getElementById("status");
 
-// Only follow ?next= to a page on this site.
+// Only follow ?next= to a page on this site. The browser parses it, so tricks a pattern would miss
+// (tabs or newlines inside "//", backslashes, "/\t/evil.example") can't lead to another site.
 function nextUrl() {
   const next = new URLSearchParams(location.search).get("next") || "";
-  return /^\/(?![/\\])/.test(next) ? next : "/today";
+  if (!next.startsWith("/")) return "/today";
+  try {
+    const url = new URL(next, location.origin);
+    if (url.origin === location.origin) return url.pathname + url.search + url.hash;
+  } catch {
+    /* not a URL */
+  }
+  return "/today";
 }
 
 function setBusy(form, busy) {

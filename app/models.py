@@ -111,6 +111,19 @@ class LoginCode(db.Model):
     attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
 
+class SignInEvent(db.Model):
+    """Sign-in limits that survive restarts: one row per code sent or wrong code entered.
+
+    Keyed by an HMAC of the email (see app/api/auth.py), never the email itself or an IP.
+    Rows older than a day are deleted as new ones arrive."""
+    __tablename__ = "sign_in_event"
+    __table_args__ = (CheckConstraint("kind IN ('sent', 'failed')", name="kind"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email_key: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True, nullable=False)
+
+
 class AuthToken(db.Model):
     """A signed-in session: a web cookie or a phone-app bearer token. Only the SHA-256 is stored."""
     __tablename__ = "auth_token"

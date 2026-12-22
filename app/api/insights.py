@@ -23,6 +23,12 @@ from ..models import SLOTS, DailyWeather, MoodEntry, User, db
 
 bp = Blueprint("insights", __name__, url_prefix="/api/insights")
 
+
+def _user_key():
+    user = current_user()
+    return f"user:{user.id}" if user else request.remote_addr or "anon"
+
+
 RANGES = (30, 90, 365)
 MIN_DAYS = 10          # fewest days before we describe a pattern
 MIN_GROUP_DAYS = 3     # fewest days on each side of a comparison (with/without a tag, sunny/other)
@@ -259,6 +265,7 @@ def build_insights(user: User, days: int, entries, weather_rows) -> dict:
 
 @bp.get("")
 @login_required
+@limiter.limit("30 per minute; 500 per day", key_func=_user_key)  # each call may fetch weather from Open-Meteo
 def insights():
     user = current_user()
     try:
@@ -288,6 +295,7 @@ def insights():
 @bp.get("/places")
 @login_required
 @limiter.limit("30 per minute")
+@limiter.limit("30 per minute; 300 per day", key_func=_user_key)
 def places():
     q = (request.args.get("q") or "").strip()
     if not 2 <= len(q) <= 80:
@@ -300,6 +308,7 @@ def places():
 
 @bp.post("/weather/reset")
 @login_required
+@limiter.limit("10 per hour", key_func=_user_key)
 def reset_weather():
     return jsonify(cleared=weather.clear_weather(current_user()))
 

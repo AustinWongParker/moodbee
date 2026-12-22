@@ -21,8 +21,24 @@ WEB_DIR = ROOT / "web"
 ENVIRONMENTS = ("dev", "uat", "production")
 
 
+# Keys that were once committed to the public repo (2023-2024 version). Never valid, anywhere.
+LEAKED_SECRET_KEYS = frozenset({
+    "gdsfGFDH356264^$#^DsfgdfhdH#%@%^@",
+    "yeah, not actually a secret",
+})
+MIN_SECRET_KEY_LENGTH = 32
+
+
 class ConfigError(RuntimeError):
     pass
+
+
+def check_secret_key(key: str, env: str) -> str:
+    if key in LEAKED_SECRET_KEYS:
+        raise ConfigError("SECRET_KEY is a key that was published in the old repo. Set a new random one.")
+    if env == "production" and len(key) < MIN_SECRET_KEY_LENGTH:
+        raise ConfigError(f"SECRET_KEY must be at least {MIN_SECRET_KEY_LENGTH} random characters in production.")
+    return key
 
 
 def data_dir() -> Path:
@@ -69,7 +85,11 @@ def load(overrides: dict | None = None) -> dict:
     if env not in ENVIRONMENTS:
         raise ConfigError(f"MOODBEE_ENV must be one of {', '.join(ENVIRONMENTS)}, not {env!r}")
 
-    secret = overrides.get("SECRET_KEY") or _ensure_secret_key(env, folder)
+    secret = check_secret_key(overrides.get("SECRET_KEY") or _ensure_secret_key(env, folder), env)
+    if env == "production" and not os.environ.get("DATABASE_URL", "").strip() and \
+            "SQLALCHEMY_DATABASE_URI" not in overrides:
+        # Render's disk is wiped on every deploy: a SQLite file there would quietly lose everyone's diary.
+        raise ConfigError("DATABASE_URL is not set. Production refuses to start without its database.")
     resend_key = os.environ.get("RESEND_API_KEY", "").strip()
 
     config = {
