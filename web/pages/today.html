@@ -17,13 +17,22 @@
   <header class="site-header" id="site-header"></header>
 
   <main id="main" class="page">
-    <h1 id="today-heading">Today</h1>
-    <p class="page__intro" id="today-date"></p>
-    <ol class="slots">
-      <li class="card slot"><h2>Morning</h2><p class="stub">Check-ins arrive soon.</p></li>
-      <li class="card slot"><h2>Afternoon</h2><p class="stub">Check-ins arrive soon.</p></li>
-      <li class="card slot"><h2>Night</h2><p class="stub">Check-ins arrive soon.</p></li>
-    </ol>
+    <div class="today-head">
+      <div>
+        <h1 id="today-heading">Today</h1>
+        <p class="page__intro" id="today-date"></p>
+      </div>
+      <nav class="day-picker" aria-label="Choose a day">
+        <button type="button" class="btn btn--ghost btn--small" id="day-prev" aria-label="Previous day">&larr;</button>
+        <label class="visually-hidden" for="day-input">Day to log</label>
+        <input class="input day-picker__input" type="date" id="day-input">
+        <button type="button" class="btn btn--ghost btn--small" id="day-next" aria-label="Next day">&rarr;</button>
+        <a class="day-picker__today" id="day-today" href="/today" hidden>Back to today</a>
+      </nav>
+    </div>
+    <div class="alert alert--error" id="today-error" role="alert"></div>
+    <p class="visually-hidden" id="today-status" role="status" aria-live="polite"></p>
+    <ol class="slots" id="slots" aria-labelledby="today-heading"></ol>
   </main>
 
   <footer class="site-footer" id="site-footer"></footer>
