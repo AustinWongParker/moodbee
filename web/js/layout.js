@@ -8,6 +8,7 @@
 // the server redirects visitors, and this file does too if the session ends while the page is open.
 
 import { api, ApiError } from "./api.js";
+import "./pwa.js"; // service worker and the "add to home screen" hint
 
 const NAV = [
   { page: "today", href: "/today", label: "Today",

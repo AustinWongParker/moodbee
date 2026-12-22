@@ -215,6 +215,41 @@ body.has-tabbar { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bot
 .faces { display: flex; gap: .5rem; align-items: center; }
 .face { width: 2.75rem; height: 2.75rem; object-fit: contain; }
 
+/* Phones: notches (viewport-fit=cover) and finger-sized tap targets (44px) */
+body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+@media (pointer: coarse), (max-width: 47.99rem) {
+  .btn--small { min-height: 2.75rem; min-width: 2.75rem; }
+  .input { min-height: 2.75rem; }
+  .site-header__logo { min-height: 2.75rem; }
+  .site-footer a { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; min-width: 2.75rem; }
+}
+
+/* "Add moodbee to your home screen" hint (js/pwa.js) */
+.install-hint {
+  position: fixed; z-index: 60;
+  left: calc(.75rem + env(safe-area-inset-left)); right: calc(.75rem + env(safe-area-inset-right));
+  bottom: calc(.75rem + env(safe-area-inset-bottom));
+  max-width: 30rem; margin: 0 auto;
+  display: flex; align-items: center; gap: .75rem;
+  padding: .75rem .5rem .75rem .75rem;
+  background: var(--surface); border: 2px solid var(--honey-500); border-radius: var(--radius);
+  box-shadow: 0 8px 28px rgb(29 28 26 / 22%);
+}
+body.has-tabbar .install-hint { bottom: calc(var(--tabbar-h) + .75rem + env(safe-area-inset-bottom)); }
+@media (min-width: 48rem) { body.has-tabbar .install-hint { bottom: 1rem; } }
+.install-hint__icon { width: 3rem; height: 3rem; border-radius: 12px; flex: none; }
+.install-hint__text { flex: 1; min-width: 0; }
+.install-hint__title { margin: 0; font-weight: 750; line-height: 1.3; }
+.install-hint__steps { margin: .15rem 0 0; color: var(--muted); font-size: .9rem; line-height: 1.4; }
+.install-hint__share { display: inline-block; width: 1.1em; height: 1.1em; vertical-align: -.2em; color: #0a66d8; }
+.install-hint__actions:empty { display: none; }
+.install-hint__close {
+  flex: none; width: 2.75rem; height: 2.75rem; display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 999px; background: none; color: var(--charcoal-600); cursor: pointer;
+}
+.install-hint__close svg { width: 1.1rem; height: 1.1rem; }
+.install-hint__close:hover { background: rgb(29 28 26 / 8%); color: var(--charcoal-900); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }

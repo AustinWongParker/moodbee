@@ -3,7 +3,7 @@ from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from . import api, config, pages, security
+from . import api, config, pages, pwa, security
 from .banner import banner_text
 from .extensions import limiter, migrate
 from .models import db
@@ -26,6 +26,7 @@ def create_app(overrides: dict | None = None) -> Flask:
     app.before_request(security.check_request)
     app.after_request(security.add_headers)
     api.register(app)
+    app.register_blueprint(pwa.bp)
     app.register_blueprint(pages.bp)
 
     @app.errorhandler(HTTPException)

@@ -46,3 +46,9 @@ kbd { font-family: ui-monospace, monospace; background: var(--surface); border: 
 .switch input:focus-visible + .switch__track { box-shadow: var(--focus); }
 
 .settings-section [hidden] { display: none; }
+
+/* Phones: 44px tap targets */
+@media (pointer: coarse), (max-width: 47.99rem) {
+  .link-button { min-height: 2.75rem; padding: 0 .25rem; }
+  .switch { min-height: 2.75rem; }
+}

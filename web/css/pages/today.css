@@ -82,3 +82,10 @@
 
 /* The face images have white backgrounds: blend them into honey-coloured cards */
 .mood-option img, .slot__saved-face { mix-blend-mode: multiply; }
+
+/* Phones: 44px tap targets */
+@media (pointer: coarse), (max-width: 47.99rem) {
+  .day-picker__input { min-height: 2.75rem; }
+  .day-picker .btn { min-width: 2.75rem; }
+  .day-picker__today { display: inline-flex; align-items: center; min-height: 2.75rem; }
+}
