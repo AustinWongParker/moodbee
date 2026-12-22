@@ -19,7 +19,35 @@
   <main id="main" class="page">
     <h1>Calendar</h1>
     <p class="page__intro">Each day's moods at a glance. Hover or tap a day to read your notes.</p>
-    <div class="stub">The calendar is on its way.</div>
+    <div class="alert alert--error" id="cal-error" role="alert"></div>
+
+    <section class="card cal" aria-labelledby="cal-month">
+      <div class="cal__bar">
+        <button type="button" class="btn btn--ghost btn--small" id="cal-prev" aria-label="Previous month">&larr;</button>
+        <h2 class="cal__month" id="cal-month" aria-live="polite"></h2>
+        <button type="button" class="btn btn--ghost btn--small" id="cal-next" aria-label="Next month">&rarr;</button>
+      </div>
+
+      <dl class="cal__stats">
+        <div class="cal__stat">
+          <dt>Average mood</dt>
+          <dd><img class="cal__stat-face" id="cal-avg-face" alt="" width="32" height="32" hidden><span id="cal-avg">–</span></dd>
+        </div>
+        <div class="cal__stat">
+          <dt>Days logged</dt>
+          <dd id="cal-days">–</dd>
+        </div>
+      </dl>
+
+      <div class="cal__grid-wrap" id="cal-wrap">
+        <ol class="cal__weekdays" aria-hidden="true">
+          <li>Mon</li><li>Tue</li><li>Wed</li><li>Thu</li><li>Fri</li><li>Sat</li><li>Sun</li>
+        </ol>
+        <ol class="cal__grid" id="cal-grid"></ol>
+        <div class="cal__pop card" id="cal-pop" role="dialog" aria-modal="false" aria-labelledby="cal-pop-title" hidden></div>
+      </div>
+      <p class="cal__help">Arrow keys move between days. Enter opens a day; Escape closes it.</p>
+    </section>
   </main>
 
   <footer class="site-footer" id="site-footer"></footer>

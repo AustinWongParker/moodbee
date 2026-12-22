@@ -1,1 +1,100 @@
 /* Calendar page */
+.cal { padding: 1rem; }
+@media (min-width: 40rem) { .cal { padding: 1.25rem 1.5rem; } }
+
+.cal__bar { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .75rem; }
+.cal__month { margin: 0; font-size: 1.35rem; text-align: center; flex: 1; }
+.cal__bar .btn { min-width: 2.75rem; font-size: 1.1rem; }
+
+.cal__stats { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: 0 0 1rem; }
+.cal__stat { background: var(--honey-100); border: 1px solid var(--honey-200); border-radius: var(--radius-sm); padding: .5rem .75rem; }
+.cal__stat dt { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.cal__stat dd { margin: 0; display: flex; align-items: center; gap: .4rem; font-weight: 800; font-size: 1.05rem; }
+.cal__stat-face { width: 2rem; height: 2rem; object-fit: contain; }
+.cal__stat-face[hidden] { display: none; }
+
+.cal__grid-wrap { position: relative; }
+.cal__weekdays, .cal__grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .25rem; }
+.cal__weekdays { margin-bottom: .25rem; text-align: center; font-size: .75rem; font-weight: 700; color: var(--muted); }
+@media (min-width: 40rem) { .cal__weekdays, .cal__grid { gap: .4rem; } }
+
+.cal__day { min-width: 0; }
+.cal__btn {
+  width: 100%; min-height: 3.6rem; padding: .25rem .15rem;
+  display: flex; flex-direction: column; align-items: center; gap: .2rem;
+  font: inherit; color: var(--charcoal-900); cursor: pointer;
+  background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius-sm);
+}
+.cal__btn:hover:not([disabled]) { border-color: var(--amber-600); background: var(--honey-100); }
+.cal__btn[aria-expanded="true"] { border-color: var(--charcoal-900); background: var(--honey-100); }
+.cal__btn--logged { background: #fffdf4; }
+.cal__btn--today { border: 2.5px solid var(--honey-500); }
+.cal__btn--today .cal__num { background: var(--charcoal-900); color: var(--honey-500); }
+.cal__btn[disabled] { cursor: default; color: #a59f93; background: transparent; border-style: dashed; }
+.cal__num { font-size: .85rem; font-weight: 700; line-height: 1; padding: .15rem .3rem; border-radius: 999px; }
+
+/* Three check-ins per day: honey dots on phones, small faces on wider screens */
+.cal__marks { display: flex; gap: 3px; align-items: center; justify-content: center; }
+.cal__mark { width: .55rem; height: .55rem; border-radius: 50%; flex: none; }
+.cal__mark img { display: none; }
+.cal__mark--empty { border: 1.5px solid var(--line); }
+.cal__mark--m1 { background: #f3dfa0; border: 1.5px solid var(--amber-800); }
+.cal__mark--m2 { background: var(--honey-200); border: 1.5px solid var(--amber-600); }
+.cal__mark--m3 { background: var(--honey-400); }
+.cal__mark--m4 { background: var(--honey-500); }
+.cal__mark--m5 { background: var(--amber-600); }
+
+@media (min-width: 40rem) {
+  .cal__btn { min-height: 5rem; padding: .4rem .25rem; }
+  .cal__marks { gap: 2px; }
+  .cal__mark { width: 1.5rem; height: 1.5rem; background: none; border: 0; }
+  .cal__mark img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .cal__mark.cal__mark--empty { width: .6rem; height: .6rem; margin: 0 .45rem; border: 1.5px solid var(--line); }
+}
+@media (min-width: 60rem) {
+  .cal__mark { width: 1.85rem; height: 1.85rem; }
+  .cal__mark.cal__mark--empty { margin: 0 .62rem; }
+}
+
+.cal__help { margin: .75rem 0 0; font-size: .85rem; color: var(--muted); }
+@media (hover: none) { .cal__help { display: none; } }
+
+/* The popover for one day */
+.cal__pop {
+  position: absolute; z-index: 20; width: min(22rem, 100%);
+  padding: 1rem; margin: 0; border: 2px solid var(--charcoal-900);
+  box-shadow: 0 8px 28px rgb(29 28 26 / 22%);
+}
+.cal__pop[hidden] { display: none; }
+.cal__pop-head { display: flex; align-items: flex-start; gap: .5rem; margin-bottom: .5rem; }
+.cal__pop-head h3 { margin: 0; flex: 1; }
+.cal__pop-close {
+  width: 2rem; height: 2rem; margin: -.35rem -.35rem 0 0; flex: none;
+  font: inherit; font-size: 1.4rem; line-height: 1; cursor: pointer;
+  background: none; border: 0; border-radius: 50%; color: var(--charcoal-900);
+}
+.cal__pop-close:hover { background: rgb(29 28 26 / 8%); }
+.cal__pop-slots { list-style: none; margin: 0 0 .75rem; padding: 0; display: grid; gap: .6rem; }
+.cal__pop-slot { display: flex; gap: .6rem; align-items: flex-start; }
+.cal__pop-face { width: 2.5rem; height: 2.5rem; object-fit: contain; flex: none; }
+.cal__pop-face--empty { display: block; border: 2px dashed var(--line); border-radius: 50%; }
+.cal__pop-body { min-width: 0; }
+.cal__pop-slotname { margin: 0; font-size: .95rem; }
+.cal__pop-slot--empty .cal__pop-slotname { color: var(--muted); }
+.cal__pop-note { margin: .15rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .92rem;
+  max-height: 8.5em; overflow-y: auto; }
+.cal__pop-tags { list-style: none; margin: .3rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .25rem; }
+.cal__pop-tags li { font-size: .78rem; padding: .05rem .5rem; border-radius: 999px; background: var(--honey-100); border: 1px solid var(--honey-200); }
+.cal__pop-edit { width: 100%; }
+
+/* Phones: the popover becomes a sheet above the tab bar */
+@media (max-width: 39.99rem) {
+  .cal__pop {
+    position: fixed; left: .5rem; right: .5rem; top: auto; width: auto;
+    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + .5rem);
+    max-height: 70vh; overflow-y: auto;
+  }
+}
+
+/* The face images have white backgrounds: blend them into honey-coloured cells */
+.cal__mark img, .cal__stat-face, .cal__pop-face { mix-blend-mode: multiply; }
