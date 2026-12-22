@@ -22,6 +22,61 @@
 
     <!-- Later features add their own sections here (location for weather, AI summary opt-in). -->
 
+    <section class="card settings-section" aria-labelledby="area-heading">
+      <h2 id="area-heading">Your area <span class="settings-optional">optional</span></h2>
+      <p>Insights can show how the weather lines up with your mood. For that, moodbee needs a rough idea of where
+        you are. We keep it rounded to about 1&nbsp;km, never your exact spot, and send only that rounded
+        position to <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a>, a free weather service, to
+        look up the weather. You can remove it at any time.</p>
+      <p class="settings-current" id="area-current" aria-live="polite"></p>
+
+      <form class="settings-search" id="area-form" role="search">
+        <div class="field">
+          <label for="area-query">Find your town or city</label>
+          <div class="settings-inline">
+            <input class="input" id="area-query" type="search" autocomplete="address-level2" maxlength="80"
+              placeholder="e.g. Leeds">
+            <button class="btn btn--small" type="submit" id="area-search">Search</button>
+          </div>
+        </div>
+      </form>
+      <ul class="settings-places" id="area-results" aria-label="Places found" hidden></ul>
+      <div class="settings-actions">
+        <button class="btn btn--small btn--ghost" type="button" id="area-locate">Use my location</button>
+        <button class="btn btn--small btn--ghost" type="button" id="area-remove" hidden>Remove my area</button>
+      </div>
+    </section>
+
+    <section class="card settings-section" aria-labelledby="tz-heading">
+      <h2 id="tz-heading">Time zone</h2>
+      <p>Your check-ins and weather are grouped by the day where you live.</p>
+      <div class="field">
+        <label for="tz-select">Time zone</label>
+        <select class="input" id="tz-select"></select>
+      </div>
+      <p class="field__hint" id="tz-device"></p>
+    </section>
+
+    <section class="card settings-section" aria-labelledby="ai-heading">
+      <h2 id="ai-heading">AI summary <span class="settings-optional">off unless you turn it on</span></h2>
+      <p>On the Insights page you can ask for a short, kind summary of what seems to lift and lower your mood,
+        written by Claude, an AI made by Anthropic.</p>
+      <div class="settings-note">
+        <p><strong>What is sent, and to whom:</strong> when you press <em>Summarize my last 30 days</em>, the
+          moods, times of day, tags, notes and weather from those 30 days are sent to
+          <a href="https://www.anthropic.com/legal/privacy" rel="noopener">Anthropic</a> to write the summary.
+          Your email address and name are not sent. Nothing is sent while this is off, and nothing is sent
+          until you press the button.</p>
+        <p>The summary is a reflection on your diary, not medical advice.</p>
+      </div>
+      <label class="switch" for="ai-toggle">
+        <input type="checkbox" id="ai-toggle" role="switch">
+        <span class="switch__track" aria-hidden="true"></span>
+        <span>Let moodbee send my notes to Anthropic for AI summaries</span>
+      </label>
+      <p class="field__hint" id="ai-state"></p>
+    </section>
+
     <section class="card settings-section" aria-labelledby="account-heading">
       <h2 id="account-heading">Account</h2>
       <p>Signed in as <strong id="account-email"></strong>.</p>

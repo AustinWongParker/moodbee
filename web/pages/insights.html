@@ -17,9 +17,83 @@
   <header class="site-header" id="site-header"></header>
 
   <main id="main" class="page">
-    <h1>Insights</h1>
-    <p class="page__intro">How your tags and the weather line up with your mood.</p>
-    <div class="stub">Insights are on their way.</div>
+    <div class="ins-head">
+      <div>
+        <h1>Insights</h1>
+        <p class="page__intro">What seems to go with your good and harder days: time of day, the weather, what
+          you did and what you wrote.</p>
+      </div>
+      <fieldset class="ins-range">
+        <legend class="visually-hidden">Time range</legend>
+        <label><input type="radio" name="range" value="30" checked><span>30 days</span></label>
+        <label><input type="radio" name="range" value="90"><span>90 days</span></label>
+        <label><input type="radio" name="range" value="365"><span>1 year</span></label>
+      </fieldset>
+    </div>
+
+    <div class="alert alert--error" id="ins-error" role="alert"></div>
+    <p class="ins-loading" id="ins-loading">Gathering your honey…</p>
+
+    <section class="card ins-empty" id="ins-empty" hidden>
+      <img src="/img/happy4.png" alt="" width="72" height="72">
+      <h2>Nothing to look at yet</h2>
+      <p>Once you've checked in on a few days, this page shows how your mood changes over time, which times of day
+        and weekdays feel best, and what seems to go with your good and harder days.</p>
+      <a class="btn btn--honey" href="/today">Check in now</a>
+    </section>
+
+    <div id="ins-content" hidden>
+      <div class="ins-tiles" id="ins-tiles"></div>
+
+      <section class="card ins-card" aria-labelledby="trend-heading">
+        <h2 id="trend-heading">Mood over time</h2>
+        <p class="ins-sub">Each day's average, and each time of day.</p>
+        <div class="ins-legend" id="trend-legend"></div>
+        <div class="chart" id="trend-chart"></div>
+        <details class="ins-table">
+          <summary>Show as a table</summary>
+          <div class="ins-table__scroll" id="trend-table"></div>
+        </details>
+      </section>
+
+      <div class="ins-grid">
+        <section class="card ins-card" aria-labelledby="slot-heading">
+          <h2 id="slot-heading">By time of day</h2>
+          <p class="ins-sub">Average mood, from 1 (mad) to 5 (great).</p>
+          <div id="slot-chart"></div>
+        </section>
+        <section class="card ins-card" aria-labelledby="weekday-heading">
+          <h2 id="weekday-heading">By weekday</h2>
+          <p class="ins-sub">Average mood, from 1 (mad) to 5 (great).</p>
+          <div id="weekday-chart"></div>
+        </section>
+      </div>
+
+      <section class="card ins-card" aria-labelledby="weather-heading">
+        <h2 id="weather-heading">Weather and your mood</h2>
+        <div id="weather-body"></div>
+      </section>
+
+      <section class="card ins-card" aria-labelledby="tags-heading">
+        <h2 id="tags-heading">What you did</h2>
+        <p class="ins-sub">Average mood on days with each tag, compared with days without it.</p>
+        <div id="tags-body"></div>
+      </section>
+
+      <section class="card ins-card" aria-labelledby="words-heading">
+        <h2 id="words-heading">What you wrote about</h2>
+        <p class="ins-sub">Words that come up more in your notes on good check-ins (happy or great) than on
+          harder ones (upset or mad), and the other way round.</p>
+        <div id="words-body"></div>
+      </section>
+    </div>
+
+    <section class="card ins-card ins-ai" aria-labelledby="ai-heading" id="ai-card" hidden>
+      <h2 id="ai-heading">AI summary <span class="ins-badge">optional</span></h2>
+      <div id="ai-body"></div>
+    </section>
+
+    <p class="visually-hidden" id="status" role="status" aria-live="polite"></p>
   </main>
 
   <footer class="site-footer" id="site-footer"></footer>
