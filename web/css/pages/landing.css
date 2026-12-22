@@ -1,0 +1,56 @@
+/* Landing page */
+
+.hero {
+  background: var(--honey-500) url("/img/honeycomb.svg");
+  border-bottom: 2px solid var(--charcoal-900);
+}
+.hero__inner {
+  max-width: var(--max);
+  margin: 0 auto;
+  padding: 2.5rem 1rem 2rem;
+  display: grid;
+  gap: 1.5rem;
+  align-items: center;
+}
+.hero h1 { margin-bottom: .4em; }
+.hero__accent {
+  background: var(--charcoal-900);
+  color: var(--honey-500);
+  padding: 0 .25em;
+  border-radius: .2em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.hero__lead { font-size: 1.125rem; max-width: 34rem; }
+.hero__actions { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.25rem 0 .75rem; }
+.hero__actions .btn--honey { background: var(--charcoal-900); color: var(--honey-500); }
+.hero__actions .btn--honey:hover { background: var(--charcoal-800); color: var(--honey-400); }
+.hero__small { font-size: .9rem; color: var(--charcoal-800); margin: 0; }
+.hero__bee {
+  width: 11rem; justify-self: center; order: -1;
+  /* a cream disc behind the bee, so its yellow body stands out from the yellow hero */
+  background: radial-gradient(circle at 50% 52%, var(--cream) 0 58%, transparent 59%);
+  border-radius: 50%;
+}
+
+@media (min-width: 48rem) {
+  .hero__inner { grid-template-columns: 1.4fr 1fr; padding: 4rem 1rem; }
+  .hero__bee { width: 100%; max-width: 20rem; order: 0; }
+}
+
+.faces-strip { background: var(--surface); border-bottom: 1px solid var(--line); }
+.faces-strip__list {
+  list-style: none; margin: 0 auto; padding: 1.25rem 1rem;
+  max-width: 40rem; display: flex; justify-content: space-between; gap: .5rem;
+}
+.faces-strip__list li { display: grid; justify-items: center; gap: .3rem; font-size: .85rem; font-weight: 600; color: var(--muted); }
+.faces-strip__list img { width: 3rem; height: 3rem; object-fit: contain; }
+@media (min-width: 40rem) { .faces-strip__list img { width: 4rem; height: 4rem; } }
+
+.feature h3 { display: flex; align-items: center; gap: .5rem; }
+.feature h3::before {
+  content: ""; width: .9rem; height: 1rem; background: var(--honey-500);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+.feature p { margin: 0; color: var(--charcoal-600); }
+.features__privacy { margin-top: 1.5rem; color: var(--muted); text-align: center; }

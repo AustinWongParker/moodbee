@@ -1,0 +1,7 @@
+/* Settings page */
+.settings-section h2 { margin-bottom: .6rem; }
+.settings-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.settings-danger-title { margin-top: 1.75rem; color: var(--danger); }
+.settings-confirm { margin-top: 1rem; padding: 1rem; border-radius: var(--radius-sm); background: var(--danger-bg); }
+.settings-confirm .field { max-width: 16rem; }
+kbd { font-family: ui-monospace, monospace; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 0 .3em; }

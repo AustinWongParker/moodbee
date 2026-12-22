@@ -1,0 +1,110 @@
+// Sign-in page: email -> code -> signed in.
+import { api } from "../api.js";
+import { session } from "../layout.js";
+
+const emailForm = document.getElementById("email-form");
+const codeForm = document.getElementById("code-form");
+const emailInput = document.getElementById("email");
+const codeInput = document.getElementById("code");
+const emailError = document.getElementById("email-error");
+const codeError = document.getElementById("code-error");
+const status = document.getElementById("status");
+
+// Only follow ?next= to a page on this site.
+function nextUrl() {
+  const next = new URLSearchParams(location.search).get("next") || "";
+  return /^\/(?![/\\])/.test(next) ? next : "/today";
+}
+
+function setBusy(form, busy) {
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = busy;
+  button.setAttribute("aria-busy", String(busy));
+}
+
+function showError(box, input, message) {
+  box.textContent = message;
+  input.setAttribute("aria-invalid", message ? "true" : "false");
+  if (message) input.focus();
+}
+
+let email = "";
+
+async function sendCode() {
+  await api.post("/auth/start", { email });
+}
+
+emailForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  email = emailInput.value.trim();
+  if (!emailInput.checkValidity() || !email) {
+    showError(emailError, emailInput, "Please enter a valid email address.");
+    return;
+  }
+  showError(emailError, emailInput, "");
+  setBusy(emailForm, true);
+  try {
+    await sendCode();
+    document.getElementById("sent-to").textContent = email;
+    emailForm.hidden = true;
+    codeForm.hidden = false;
+    codeInput.value = "";
+    codeInput.focus();
+    status.textContent = `Code sent to ${email}.`;
+  } catch (err) {
+    showError(emailError, emailInput, err.message);
+  } finally {
+    setBusy(emailForm, false);
+  }
+});
+
+codeForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const code = codeInput.value.replace(/\s/g, "");
+  if (!/^\d{6}$/.test(code)) {
+    showError(codeError, codeInput, "Enter the 6-digit code from the email.");
+    return;
+  }
+  showError(codeError, codeInput, "");
+  setBusy(codeForm, true);
+  try {
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    await api.post("/auth/verify", { email, code, timezone });
+    status.textContent = "Signed in.";
+    location.assign(nextUrl());
+  } catch (err) {
+    showError(codeError, codeInput, err.message);
+    setBusy(codeForm, false);
+  }
+});
+
+document.getElementById("resend").addEventListener("click", async () => {
+  try {
+    await sendCode();
+    showError(codeError, codeInput, "");
+    status.textContent = "A new code is on its way.";
+    codeError.textContent = "";
+    codeInput.value = "";
+    codeInput.focus();
+  } catch (err) {
+    showError(codeError, codeInput, err.message);
+  }
+});
+
+document.getElementById("change-email").addEventListener("click", () => {
+  codeForm.hidden = true;
+  emailForm.hidden = false;
+  emailInput.focus();
+});
+
+// Already signed in? Go straight in.
+session.then((user) => {
+  if (user) location.replace(nextUrl());
+});
+
+// Outside production there's no real email: tell testers where the code is.
+api.get("/meta").then((meta) => {
+  if (meta.dev_mail) document.getElementById("dev-hint").hidden = false;
+}).catch(() => {});
+
+emailInput.focus();

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>About · moodbee</title>
+  <meta name="description" content="What moodbee is, how it treats your data, and who made the bee.">
+  <meta name="theme-color" content="#f4c430">
+  <link rel="icon" href="/img/bee-32-img.png">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/pages/about.css">
+  <script type="module" src="/js/layout.js"></script>
+</head>
+<body data-page="about" data-auth="public">
+  <!-- moodbee:banner -->
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header" id="site-header"></header>
+
+  <main id="main" class="page about">
+    <h1>About moodbee</h1>
+    <p class="page__intro">moodbee is a small, friendly mood tracker. Three times a day you pick one of five faces and,
+      if you like, write a note and add a few tags. Over time moodbee shows how your mood moves with your habits
+      and your local weather.</p>
+
+    <section class="card">
+      <h2>Your data</h2>
+      <ul>
+        <li>You sign in with a one-time code sent to your email. There's no password to leak.</li>
+        <li>Your notes are private. They are only sent outside moodbee, to Anthropic's Claude AI, if you switch on
+          AI summaries in Settings. You can switch it off again at any time.</li>
+        <li>For weather we only keep an approximate location (about 1 km), never your exact position.</li>
+        <li>You can export all your data, or delete your account and everything in it, from Settings.</li>
+      </ul>
+    </section>
+
+    <section class="card about-credit">
+      <img src="/img/Moodbee_Logo-01.png" alt="" width="417" height="417">
+      <div>
+        <h2>The bee</h2>
+        <p>The moodbee logo, the bee and the five mood faces were designed by
+          <a href="https://www.linkedin.com/in/adrian-ortiz-a00a75235/" rel="noopener">Adrian Ortiz</a>.
+          Thank you, Adrian!</p>
+        <ul class="faces" aria-label="The five mood faces">
+          <li><img class="face" src="/img/mad1.png" alt="Mad"></li>
+          <li><img class="face" src="/img/upset2.png" alt="Upset"></li>
+          <li><img class="face" src="/img/neutral3.png" alt="Okay"></li>
+          <li><img class="face" src="/img/happy4.png" alt="Happy"></li>
+          <li><img class="face" src="/img/great5.png" alt="Great"></li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer" id="site-footer"></footer>
+</body>
+</html>

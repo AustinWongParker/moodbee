@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>moodbee: a gentle mood tracker</title>
+  <meta name="description" content="Three quick check-ins a day. See how sleep, food, friends and the weather shape your mood.">
+  <meta name="theme-color" content="#f4c430">
+  <link rel="icon" href="/img/bee-32-img.png">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/pages/landing.css">
+  <script type="module" src="/js/layout.js"></script>
+</head>
+<body data-page="landing" data-auth="public">
+  <!-- moodbee:banner -->
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header" id="site-header"></header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="hero__inner">
+        <div class="hero__text">
+          <h1>How are you <span class="hero__accent">bee-ing</span> today?</h1>
+          <p class="hero__lead">Three quick check-ins a day: morning, afternoon and night. Pick a face, jot a note,
+            and moodbee shows you what lifts your mood and what drags it down.</p>
+          <div class="hero__actions">
+            <a class="btn btn--honey" href="/signin">Start tracking, it's free</a>
+            <a class="btn btn--ghost" href="/about">About moodbee</a>
+          </div>
+          <p class="hero__small">No password to remember: we email you a sign-in code.</p>
+        </div>
+        <img class="hero__bee" src="/img/Moodbee_Logo-01.png" alt="" width="417" height="417">
+      </div>
+    </section>
+
+    <section class="faces-strip" aria-label="The five moods">
+      <ul class="faces-strip__list">
+        <li><img src="/img/mad1.png" alt="" width="64" height="64"><span>Mad</span></li>
+        <li><img src="/img/upset2.png" alt="" width="64" height="64"><span>Upset</span></li>
+        <li><img src="/img/neutral3.png" alt="" width="64" height="64"><span>Okay</span></li>
+        <li><img src="/img/happy4.png" alt="" width="64" height="64"><span>Happy</span></li>
+        <li><img src="/img/great5.png" alt="" width="64" height="64"><span>Great</span></li>
+      </ul>
+    </section>
+
+    <section class="features page">
+      <h2 class="visually-hidden">What you can do</h2>
+      <div class="grid grid--3">
+        <article class="card feature">
+          <h3>Check in</h3>
+          <p>Morning, afternoon, night. One tap for a face, a note if you like, and quick tags like
+            <em>walked the dog</em> or <em>slept badly</em>.</p>
+        </article>
+        <article class="card feature">
+          <h3>See your month</h3>
+          <p>A calendar of faces. Hover or tap a day to read what you wrote.</p>
+        </article>
+        <article class="card feature">
+          <h3>Find patterns</h3>
+          <p>Insights link your mood to your tags and your local weather. An AI summary of your notes is there
+            if you choose to turn it on.</p>
+        </article>
+      </div>
+      <p class="features__privacy">Your notes are private. They only leave moodbee if you switch on AI summaries,
+        and you can export or delete everything at any time.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer" id="site-footer"></footer>
+</body>
+</html>
