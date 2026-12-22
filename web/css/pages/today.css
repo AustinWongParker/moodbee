@@ -1,0 +1,6 @@
+/* Today page */
+.slots { list-style: none; margin: 1.5rem 0 0; padding: 0; display: grid; gap: 1rem; }
+@media (min-width: 48rem) { .slots { grid-template-columns: repeat(3, 1fr); } }
+.slot.card + .slot.card { margin-top: 0; }
+.slot h2 { margin-bottom: .75rem; }
+.slot .stub { margin: 0; }

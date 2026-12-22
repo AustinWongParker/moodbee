@@ -1,0 +1,13 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "moodbee",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "scripts\\run.bat"],
+      "port": 5100,
+      "autoPort": true,
+      "env": { "MOODBEE_ENV": "dev" }
+    }
+  ]
+}

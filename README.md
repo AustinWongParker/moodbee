@@ -1,43 +1,29 @@
-# MoodBee 🐝
+# moodbee 🐝
 
-## Minimalistic mood tracking website. 
+A gentle mood tracker. Three times a day (morning, afternoon, night) pick one of five faces, add a note and a few
+quick tags. A calendar shows your moods, and Insights relate them to your tags, your local weather and, only if you
+turn it on, an AI summary of your notes.
 
-Moodbee is a simplistic site for tracking your mood and seeing how external factors may affect it.
+Website: [www.moodbee.net](https://www.moodbee.net)
 
-Visit the website: www.moodbee.net
+![moodbee](web/img/Moodbee_Logo_2-02.png)
 
-### Features
-* Track your mood anytime, anyday.
-* Timeline representation and progression of how your mood changed.
-* Mood correlation with local weather.
+The logo, the bee and the mood faces were designed by [Adrian Ortiz](https://www.linkedin.com/in/adrian-ortiz-a00a75235/).
 
+## Running it (Windows)
 
-![moodbee](/static/Moodbee_Logo_2-02.png)
+Needs [Python 3.12](https://www.python.org/downloads/).
 
-Images and Logos designed by [Adrian Ortiz](https://www.linkedin.com/in/adrian-ortiz-a00a75235/)
+- `start.bat`: runs moodbee on http://localhost:5100. The first run sets everything up.
+- Sign in with any email. Locally no real email is sent: the code is in `data/dev-mail.log` and in the server window.
+- Tests: `.venv\Scripts\python -m pip install -r requirements-dev.txt`, then `.venv\Scripts\python -m pytest`.
 
-## Contributing
-### Running MoodBee Locally
-Running MoodBee requires that [Python3](https://www.python.org/downloads/) is installed.
-You must also be running a Unix shell.
-If running Windows, [WSL](https://learn.microsoft.com/en-us/windows/wsl/install) provides such a shell, including [through Visual Studio Code](https://code.visualstudio.com/docs/remote/wsl).
+## How it's built
 
-1. Set the current directory to the root of this repository
-2. Execute the `install` script to install all dependencies in a virtual environment:
-    ```bash
-    bash ./install
-    ```
-3. Execute the `run` script to run the application:
-    ```bash
-    bash ./run
-    ```
-Please see the `install` and `run` scripts for details.
-
-### Modifying Dependencies
-All changes to the dependencies list must be reflected in `requirements.txt`.
-The [`pipreqs`](https://pypi.org/project/pipreqs/) utility allows for a new dependencies list to be generated automatically, but changes must still be manually reviewed.
-
-Before adding a dependency using `pip install`, you must first activate the virtual environment:
-```bash
-bash source .venv/bin/activate
-```
+- `app/`: Flask server. JSON API under `/api` (each file in `app/api/` is picked up automatically), passwordless
+  sign-in, database models (`app/models.py`) and migrations (`app/migrations/`).
+- `web/`: plain HTML, CSS and JavaScript, no build step. `web/pages/<name>.html` is served at `/<name>`, with its own
+  `css/pages/<name>.css` and `js/pages/<name>.js`. Shared pieces: `css/base.css`, `js/api.js`, `js/layout.js`.
+- `tests/`: pytest. No network, email service or keys needed.
+- Settings come from environment variables or the private `data/.env` (see `app/config.py`). Never commit `data/`.
+- Hosting: Render (`render.yaml`), Postgres in production, SQLite locally.

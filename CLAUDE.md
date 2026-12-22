@@ -5,8 +5,12 @@ shows each day's moods (hover for the note), and Insights relate mood to tags (d
 and, if the user turns it on, an AI summary of their notes. Website first, installable on phones, then App Store and
 Play Store apps built from the same code. Web and phone share one account and one database through the same API.
 
-The app is being rebuilt from the 2024 version. Until the foundation task lands, the old Flask files are still at the
-top level and nothing below is runnable yet. The foundation task replaces this paragraph with the real commands.
+Rebuilt in 2026 from the 2024 version: Flask + SQLAlchemy 2 + Alembic, plain HTML/CSS/JS in `web/` (no build step).
+Feature code goes in its own files: a new `app/api/<feature>.py` with a Blueprint `bp` is registered automatically, and
+`web/pages/<name>.html` is served at `/<name>` with `css/pages/<name>.css` and `js/pages/<name>.js`. Shared, so ask the
+leader before changing: `app/models.py` (all tables), `app/auth.py`, `app/security.py`, `css/base.css`, `js/api.js`,
+`js/layout.js`. API routes use `@login_required` and `current_user()` from `app/auth.py`; pages call the API with
+`api` from `js/api.js` (it sends the CSRF token). Sign-in codes go to `data/dev-mail.log` when there is no Resend key.
 
 | Folder | What's in it |
 |---|---|
@@ -17,7 +21,9 @@ top level and nothing below is runnable yet. The foundation task replaces this p
 | `data/` | Private: `.env` keys and the local database. Never committed |
 
 - Start: `start.bat` (local production, port 5100) or `uat.bat` (UAT, port 5101). Set `PORT` to change it.
-- Test: to be added by the foundation task.
+- Test: `.venv\Scripts\python -m pip install -r requirements-dev.txt` once, then `.venv\Scripts\python -m pytest`.
+- Database change: edit `app/models.py`, then `.venv\Scripts\flask --app wsgi db migrate -m "what"`, check the new file
+  in `app/migrations/versions/`. Servers apply migrations when they start.
 - Preview: start `moodbee` from `.claude/launch.json`. Each session gets its own free port.
 
 Decisions the user made (2026-12-22):

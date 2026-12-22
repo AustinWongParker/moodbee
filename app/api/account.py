@@ -1,0 +1,98 @@
+"""The signed-in user's own account.
+
+GET    /api/me          profile
+PATCH  /api/me          {timezone?, ai_summary_opt_in?, location?: {latitude, longitude, place_name} | null}
+DELETE /api/me          {confirm: true}  deletes the account and all of its data
+GET    /api/me/export   everything we hold about the user, as JSON
+"""
+from zoneinfo import available_timezones
+
+from flask import Blueprint, jsonify, request
+
+from ..auth import current_user, login_required, set_session_cookie, uses_bearer
+from ..models import AiSummary, DailyWeather, MoodEntry, Tag, db, utcnow
+
+bp = Blueprint("account", __name__, url_prefix="/api/me")
+
+
+def round_coordinate(value, limit: float) -> float | None:
+    """Round to 2 decimals (about 1 km): we never keep a precise location."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not -limit <= value <= limit:
+        return None
+    return round(float(value), 2)
+
+
+@bp.get("")
+@login_required
+def me():
+    return jsonify(user=current_user().to_dict())
+
+
+@bp.patch("")
+@login_required
+def update_me():
+    user = current_user()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="Send a JSON object."), 400
+
+    if "timezone" in data:
+        tz = data["timezone"]
+        if not isinstance(tz, str) or tz not in available_timezones():
+            return jsonify(error="Unknown time zone."), 400
+        user.timezone = tz
+    if "ai_summary_opt_in" in data:
+        if not isinstance(data["ai_summary_opt_in"], bool):
+            return jsonify(error="ai_summary_opt_in must be true or false."), 400
+        user.ai_summary_opt_in = data["ai_summary_opt_in"]
+    if "location" in data:
+        loc = data["location"]
+        if loc is None:
+            user.latitude = user.longitude = user.place_name = None
+        else:
+            if not isinstance(loc, dict):
+                return jsonify(error="location must be an object or null."), 400
+            lat = round_coordinate(loc.get("latitude"), 90)
+            lon = round_coordinate(loc.get("longitude"), 180)
+            place = loc.get("place_name")
+            if lat is None or lon is None:
+                return jsonify(error="latitude and longitude must be numbers in range."), 400
+            if place is not None and (not isinstance(place, str) or len(place) > 120):
+                return jsonify(error="place_name must be text up to 120 characters."), 400
+            user.latitude, user.longitude = lat, lon
+            user.place_name = place.strip() if place else None
+    db.session.commit()
+    return jsonify(user=user.to_dict())
+
+
+@bp.delete("")
+@login_required
+def delete_me():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or data.get("confirm") is not True:
+        return jsonify(error='To delete your account, send {"confirm": true}.'), 400
+    db.session.delete(current_user())
+    db.session.commit()
+    response = jsonify(ok=True)
+    return response if uses_bearer() else set_session_cookie(response, None)
+
+
+@bp.get("/export")
+@login_required
+def export():
+    user = current_user()
+
+    def rows(model, order):
+        return db.session.execute(db.select(model).where(model.user_id == user.id).order_by(*order)).scalars().all()
+
+    data = {
+        "exported_at": utcnow().isoformat() + "Z",
+        "user": user.to_dict(),
+        "entries": [e.to_dict() for e in rows(MoodEntry, (MoodEntry.date, MoodEntry.slot))],
+        "tags": [t.to_dict() for t in rows(Tag, (Tag.name,))],
+        "weather": [w.to_dict() for w in rows(DailyWeather, (DailyWeather.date,))],
+        "ai_summaries": [s.to_dict() for s in rows(AiSummary, (AiSummary.period_start,))],
+    }
+    response = jsonify(data)
+    response.headers["Content-Disposition"] = 'attachment; filename="moodbee-export.json"'
+    return response

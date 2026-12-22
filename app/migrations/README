@@ -1,0 +1,1 @@
+Alembic migrations (Flask-Migrate). After changing app/models.py: `flask --app wsgi db migrate -m "what changed"`, check the new file, then `flask --app wsgi db upgrade`.
