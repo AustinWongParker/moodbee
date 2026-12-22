@@ -193,11 +193,10 @@ recipient's address. **Fix.** Now only the status code is logged. Test: `test_re
 - **Per-IP limits live in memory.** They reset on restart and work only because there is one server process. The
   limits that matter most (S1, S2, S3) are now in the database. Before running more than one process, move the
   limiter to Redis.
-- **Which IP Render reports is not confirmed.** `ProxyFix(x_for=1)` trusts the last entry of `X-Forwarded-For`.
-  Render users report that Render adds the client IP to that header, which makes this right and impossible to
-  spoof. But Render also sits behind Cloudflare and doesn't document this. If the last entry turns out to be a
-  shared proxy, every visitor would share one per-IP limit. That doesn't open a hole, but sign-in could be blocked
-  for everyone. Check it right after the first deploy (see the checklist).
+- **Which IP Render reports: checked live on 2026-12-22 and fixed.** Render keeps the X-Forwarded-For header a visitor
+  sends, so a faked value changed which per-IP limit applied. The app now takes the visitor's address from
+  Cloudflare's `CF-Connecting-IP` (Render sits behind Cloudflare, which overwrites that header), falling back to
+  X-Forwarded-For. If Render ever stops using Cloudflare, revisit this.
 - **Someone can lock you out of signing in for a day.** By asking for codes to your address and entering 15 wrong
   ones, an attacker can stop new sign-ins for that address for 24 hours. Browsers and phones already signed in keep
   working. This is the price of S1, and much better than letting codes be guessed.
