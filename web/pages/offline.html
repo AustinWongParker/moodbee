@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Offline · moodbee</title>
+  <meta name="theme-color" content="#f4c430">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/img/icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="moodbee">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="icon" href="/img/bee-32-img.png">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/pages/offline.css">
+  <script type="module" src="/js/pages/offline.js"></script>
+</head>
+<!-- Shown by the service worker (web/sw.js) when a page can't load. It uses no API and no shared layout script. -->
+<body data-page="offline" data-auth="public">
+  <header class="site-header">
+    <div class="site-header__inner">
+      <a class="site-header__logo" href="/today">
+        <img src="/img/moodbee-wordmark.png" alt="moodbee" width="240" height="44">
+      </a>
+    </div>
+  </header>
+
+  <main id="main" class="page page--narrow offline">
+    <img class="offline__bee" src="/img/Moodbee_Logo-01.png" alt="" width="417" height="417">
+    <h1>You're offline</h1>
+    <p class="page__intro">Your moods are safe on the server. moodbee needs the internet to show and save them,
+      so check your connection and try again.</p>
+    <button type="button" class="btn btn--honey" id="offline-retry">Try again</button>
+    <p class="offline__status" id="offline-status" role="status" aria-live="polite"></p>
+  </main>
+</body>
+</html>

@@ -130,3 +130,10 @@
 .ins-ai__summary { margin-top: 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 1rem 1.1rem; }
 .ins-ai__summary ul { margin: 0 0 1em; padding-left: 1.2rem; }
 .ins-ai__summary .ins-basis { margin: 0 0 .6rem; }
+
+/* Phones: 44px tap targets */
+@media (pointer: coarse), (max-width: 47.99rem) {
+  .ins-range span { min-height: 2.75rem; display: flex; align-items: center; }
+  .ins-legend__item { min-height: 2.75rem; }
+  .ins-table summary { min-height: 2.75rem; padding: .7rem 0; }
+}

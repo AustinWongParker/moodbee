@@ -1,0 +1,5 @@
+/* Offline page (shown by the service worker) */
+.offline { text-align: center; padding-top: 2.5rem; }
+.offline__bee { width: 9rem; margin: 0 auto 1rem; }
+.offline .page__intro { margin-left: auto; margin-right: auto; }
+.offline__status { color: var(--muted); margin-top: 1rem; min-height: 1.5em; }
