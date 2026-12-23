@@ -32,14 +32,17 @@ function icon(paths) {
 function renderHeader(user, pending = false) {
   const header = document.getElementById("site-header");
   if (!header) return;
-  const home = user ? "/today" : "/";
+  const home = "/";
+  const logout = '<button class="btn btn--small btn--ghost" type="button" data-logout>Log out</button>';
   let actions = "";
   if (pending) {
     actions = "";
   } else if (!user && currentPage !== "signin") {
     actions = '<a class="btn btn--small" href="/signin">Sign in</a>';
   } else if (user && isPublic) {
-    actions = '<a class="btn btn--small" href="/today">Open moodbee</a>';
+    actions = '<a class="btn btn--small" href="/today">Open moodbee</a>' + logout;
+  } else if (user) {
+    actions = logout;
   }
   header.innerHTML = `
     <div class="site-header__inner">
@@ -49,6 +52,19 @@ function renderHeader(user, pending = false) {
       ${user && !isPublic ? '<nav class="app-nav" aria-label="Main"><ul></ul></nav>' : ""}
       <div class="site-header__actions">${actions}</div>
     </div>`;
+
+  header.querySelector("[data-logout]")?.addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      await api.post("/auth/signout");
+      location.assign("/");
+    } catch (err) {
+      console.error(err);
+      button.disabled = false;
+      alert("Couldn't log out. Check your connection and try again.");
+    }
+  });
 
   const list = header.querySelector(".app-nav ul");
   if (list) {
