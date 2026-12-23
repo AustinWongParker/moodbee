@@ -196,7 +196,9 @@ recipient's address. **Fix.** Now only the status code is logged. Test: `test_re
 - **Which IP Render reports: checked live on 2026-12-22 and fixed.** Render keeps the X-Forwarded-For header a visitor
   sends, so a faked value changed which per-IP limit applied. The app now takes the visitor's address from
   Cloudflare's `CF-Connecting-IP` (Render sits behind Cloudflare, which overwrites that header), falling back to
-  X-Forwarded-For. If Render ever stops using Cloudflare, revisit this.
+  X-Forwarded-For. Confirmed live on 2026-12-22: X-Forwarded-For arrives as [visitor, Cloudflare edge, Render's
+  internal balancer], so the old rule picked a rotating internal address; CF-Connecting-IP holds the real visitor and a
+  faked X-Forwarded-For no longer changes it. If Render ever stops using Cloudflare, revisit this.
 - **Someone can lock you out of signing in for a day.** By asking for codes to your address and entering 15 wrong
   ones, an attacker can stop new sign-ins for that address for 24 hours. Browsers and phones already signed in keep
   working. This is the price of S1, and much better than letting codes be guessed.
