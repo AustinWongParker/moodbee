@@ -4,7 +4,7 @@ A gentle mood tracker. Three times a day (morning, afternoon, night) pick one of
 quick tags. A calendar shows your moods, and Insights relate them to your tags, your local weather and, only if you
 turn it on, an AI summary of your notes.
 
-Website: [www.moodbee.net](https://www.moodbee.net)
+Website: [www.moodbee.org](https://www.moodbee.org)
 
 ![moodbee](web/img/Moodbee_Logo_2-02.png)
 

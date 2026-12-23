@@ -11,7 +11,7 @@ CSS and JS in a web view. All data stays on the server, so the website and the a
 | Topic | Website today | Store app |
 |---|---|---|
 | Where pages come from | Flask serves `web/pages/<name>.html` at `/<name>` | Bundled in the app, loaded from `capacitor://localhost` (iOS) or `https://localhost` (Android) |
-| Where the API is | Same origin, `API_BASE = ""` in `js/api.js` | `API_BASE = "https://www.moodbee.net"` (cross-origin) |
+| Where the API is | Same origin, `API_BASE = ""` in `js/api.js` | `API_BASE = "https://www.moodbee.org"` (cross-origin) |
 | Sign-in | Email code, then an `HttpOnly` session cookie and a CSRF token | Same email code, sent with `X-Moodbee-Client: app`; the server returns a bearer token (already built and tested) |
 | Keeping you signed in | Cookie | Bearer token in the phone's secure storage (iOS Keychain, Android Keystore), sent as `Authorization: Bearer …` |
 | Service worker and install hint | On | Off: the app is already installed and its files are on the phone |
@@ -39,7 +39,7 @@ plan uses it.)
 ### Front end: one `web/` folder, two targets
 
 - `js/api.js`: when running in the app (`window.Capacitor?.isNativePlatform()`), use `API_BASE =
-  "https://www.moodbee.net"`, read the token from secure storage and send `Authorization: Bearer`, and skip the
+  "https://www.moodbee.org"`, read the token from secure storage and send `Authorization: Bearer`, and skip the
   CSRF header. On 401, delete the stored token and go to the sign-in page.
 - `js/pages/signin.js`: in the app, send `X-Moodbee-Client: app` and store the returned token. Never put it in
   `localStorage` (readable by any script on the page): use a Keychain/Keystore plugin, for example
@@ -47,7 +47,7 @@ plan uses it.)
 - `js/pwa.js`: return early in the app (no service worker, no install hint).
 - Links: the site uses clean URLs (`/today`); the bundle has files. A small build script (`scripts/build_app.py`)
   copies `web/` to `app-build/www/`, writes each page as `<name>/index.html` so `/today` keeps working, removes the
-  banner marker, and adds a CSP `<meta>` with `connect-src https://www.moodbee.net`.
+  banner marker, and adds a CSP `<meta>` with `connect-src https://www.moodbee.org`.
 - Sign-in checks: the server redirect for signed-out visitors doesn't exist in the app; `js/layout.js` already
   redirects to `/signin` when the session check fails, which covers it.
 
@@ -58,7 +58,7 @@ plan uses it.)
 | Apple Developer Program | US$99 a year | Needed for TestFlight and the App Store. Building for iOS needs a Mac with Xcode. |
 | Google Play Console | US$25 once | New personal accounts must run a closed test with a group of testers (currently 12 for 14 days) before the first public release. |
 
-Both stores need a privacy policy URL (an About/Privacy page on moodbee.net), a data-safety / privacy-label form
+Both stores need a privacy policy URL (an About/Privacy page on moodbee.org), a data-safety / privacy-label form
 (email, mood notes, approximate location, optional AI summary via Anthropic), and in-app account deletion (already
 in Settings). Apple may reject an app that is "just a website": native touches such as local reminder
 notifications for the three daily check-ins help.

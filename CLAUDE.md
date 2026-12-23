@@ -32,7 +32,7 @@ Decisions the user made (2026-12-22):
   the site only for users who turned it on, and the page says so.
 - Phones: installable web app now (PWA), then Capacitor store apps from the same `web/` code.
 - Hosting: Render free plan while testing. Render deletes free databases after 30 days, so move to paid before real
-  users join. Domain moodbee.net is on Squarespace (DNS points to Render, like the portfolio).
+  users join. Domain moodbee.org is on Squarespace (DNS points to Render, like the portfolio).
 - The GitHub repo stays public. Never commit keys, `.env`, databases or personal data. The old committed
   `SECRET_KEY` is burned: never reuse it.
 - Logo and mood faces are Adrian Ortiz's artwork (credit him on the About page). Keep the bee theme.
@@ -44,7 +44,7 @@ Every change goes to `UAT` first, then to production. Nothing skips UAT, fixes i
 | Branch | Purpose | Folder | Address |
 |---|---|---|---|
 | `UAT` | Testing: all changes and fixes land here first | `C:/Users/wongp/Projects/moodbee-uat` | http://localhost:5101 (`uat.bat`) |
-| `main` | Production: the version people rely on | `C:/Users/wongp/Projects/moodbee` | https://www.moodbee.net (Render, once set up), local copy http://localhost:5100 (`start.bat`) |
+| `main` | Production: the version people rely on | `C:/Users/wongp/Projects/moodbee` | https://www.moodbee.org (Render, once set up), local copy http://localhost:5100 (`start.bat`) |
 
 Releases only ever fast-forward, so production runs the exact commit tested on UAT.
 

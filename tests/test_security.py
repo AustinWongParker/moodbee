@@ -171,7 +171,7 @@ def test_security_headers(client, path):
 
 def test_hsts_in_production(tmp_path):
     app = make_app(tmp_path, MOODBEE_ENV="production")
-    r = app.test_client().get("/", base_url="https://www.moodbee.net")
+    r = app.test_client().get("/", base_url="https://www.moodbee.org")
     assert "max-age=31536000" in r.headers["Strict-Transport-Security"]
 
 
@@ -215,9 +215,9 @@ def test_banner_never_in_production(tmp_path):
     app = make_app(tmp_path, MOODBEE_ENV="production")
     client = app.test_client()
     for page in ("/", "/signin", "/about"):
-        html = client.get(page, base_url="https://www.moodbee.net").get_data(as_text=True)
+        html = client.get(page, base_url="https://www.moodbee.org").get_data(as_text=True)
         assert "env-banner" not in html and "UAT" not in html and "Local" not in html
-    assert client.get("/api/meta", base_url="https://www.moodbee.net").get_json()["banner"] is None
+    assert client.get("/api/meta", base_url="https://www.moodbee.org").get_json()["banner"] is None
 
 
 def test_banner_text_counts_commits(monkeypatch):

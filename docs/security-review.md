@@ -51,7 +51,7 @@ Tests: `test_wrong_codes_are_capped_per_email_across_resent_codes`, `test_codes_
 ### S2. Mass sign-in emails (Medium)
 
 **What an attacker could do.** Send codes to thousands of random addresses by rotating IPs. Each one costs money,
-the free Resend plan stops at 100 a day, and bounces and spam reports damage moodbee.net's sender reputation.
+the free Resend plan stops at 100 a day, and bounces and spam reports damage moodbee.org's sender reputation.
 
 **Fix.** A site-wide cap on sign-in emails per 24 hours, stored in the database. It is set with
 `SIGNIN_EMAIL_DAILY_CAP` and defaults to 100, Resend's free daily limit. When the cap is reached, visitors see "very
@@ -208,7 +208,7 @@ recipient's address. **Fix.** Now only the status code is logged. Test: `test_re
   test-only SQLite files from 2023: two test mood rows, no users or emails. Rewriting public history would break
   every copy of the repo and isn't allowed on the permanent branches, so it's left as it is. Never reuse anything
   from it.
-- **CSRF tokens aren't tied to the session.** That would matter only if someone controlled a moodbee.net subdomain
+- **CSRF tokens aren't tied to the session.** That would matter only if someone controlled a moodbee.org subdomain
   (they could plant a cookie). There are no other subdomains, so don't point any at outside services.
 - **Codes in the email subject.** Phones show the code in lock-screen previews. This is common for sign-in codes
   and makes signing in easy.
@@ -219,16 +219,16 @@ recipient's address. **Fix.** Now only the status code is logged. Test: `test_re
 
 1. **Paid database first.** Render deletes free databases after 30 days. Move `moodbee-db` to a paid plan before
    anyone relies on it, and turn on its backups.
-2. **Secrets only in Render.** Set `RESEND_API_KEY`, `MAIL_FROM` (an address at moodbee.net, a domain verified in
+2. **Secrets only in Render.** Set `RESEND_API_KEY`, `MAIL_FROM` (an address at moodbee.org, a domain verified in
    Resend) and, if you want AI summaries, `ANTHROPIC_API_KEY` in the Render dashboard. Type them there yourself, and
    never into the repo, a chat or a file. Leave `SECRET_KEY` to Render's generated value.
 3. **Spending limits.** In the Anthropic console, set a monthly spend limit for the key. In Resend, check your
    plan's daily limit. If you change plans, set `SIGNIN_EMAIL_DAILY_CAP` and `AI_SUMMARY_DAILY_CAP` to match.
-4. **Email domain.** Verify moodbee.net in Resend and add the SPF, DKIM and DMARC DNS records it lists (in
+4. **Email domain.** Verify moodbee.org in Resend and add the SPF, DKIM and DMARC DNS records it lists (in
    Squarespace DNS), so codes don't land in spam.
 5. **Check the client IP after the first deploy.** Ask Claude to confirm that per-IP limits see each visitor's real
    address on Render (see "Accepted risks"). Switch to Cloudflare's `CF-Connecting-IP` if not.
-6. **HTTPS only.** Make sure both moodbee.net and www.moodbee.net show the padlock. Only then consider adding the
+6. **HTTPS only.** Make sure both moodbee.org and www.moodbee.org show the padlock. Only then consider adding the
    site to the HSTS preload list (hard to undo).
 7. **Try it on the real site.** Sign in, sign out, "sign out everywhere", export, and delete a test account.
 8. **Keep the repo clean.** Never commit `data/`, `.env`, a database or screenshots with real notes. When you change

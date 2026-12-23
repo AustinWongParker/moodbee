@@ -107,6 +107,6 @@ def test_csp_still_blocks_inline_scripts(client, path):
 def test_production_caches_worker_but_still_no_cache_header(tmp_path):
     app = make_app(tmp_path, MOODBEE_ENV="production")
     client = app.test_client()
-    r = client.get("/sw.js", base_url="https://www.moodbee.net")
+    r = client.get("/sw.js", base_url="https://www.moodbee.org")
     assert r.headers["Cache-Control"] == "no-cache"
-    assert r.get_data() == client.get("/sw.js", base_url="https://www.moodbee.net").get_data()
+    assert r.get_data() == client.get("/sw.js", base_url="https://www.moodbee.org").get_data()

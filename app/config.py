@@ -6,7 +6,7 @@ Variables:
     SECRET_KEY         signs cookies and hashes codes. Generated into data/.env outside production.
     DATABASE_URL       Postgres on Render. Without it: SQLite at <data>/moodbee.db
     RESEND_API_KEY     sends sign-in emails. Without it (dev/uat): codes go to <data>/dev-mail.log
-    MAIL_FROM          sender address, e.g. "Moodbee <hello@moodbee.net>"
+    MAIL_FROM          sender address, e.g. "Moodbee <hello@moodbee.org>"
     ANTHROPIC_API_KEY  AI summaries (used later)
     PORT               port to listen on
 """

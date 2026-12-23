@@ -5,7 +5,7 @@
 //   await api.post("/entries", { date, slot, mood });
 //
 // It sends the CSRF token on every change, and throws ApiError(status, message) on failure.
-// API_BASE is "" on the website; the phone app build can point it at https://www.moodbee.net.
+// API_BASE is "" on the website; the phone app build can point it at https://www.moodbee.org.
 
 export const API_BASE = "";
 
