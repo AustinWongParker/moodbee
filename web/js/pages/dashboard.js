@@ -224,7 +224,7 @@ function renderHello() {
   if (lateNight) {
     // Today's page opens last night's Night card at this hour.
     btn.href = "/today";
-    btn.textContent = "Check in for last night";
+    btn.textContent = "Track Mood";
     btn.classList.add("btn--honey");
   }
   $("today-status").textContent = text;
