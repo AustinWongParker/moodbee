@@ -14,7 +14,7 @@ import { setAnimationsOff } from "./motion.js"; // the user's "animations off" c
 const NAV = [
   { page: "dashboard", href: "/dashboard", label: "Home",
     icon: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>' },
-  { page: "today", href: "/today", label: "Today",
+  { page: "today", href: "/today", label: "Track Today\u2019s Mood", short: "Today",
     icon: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' },
   { page: "calendar", href: "/calendar", label: "Calendar",
     icon: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>' },
