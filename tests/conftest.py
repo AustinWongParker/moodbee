@@ -16,6 +16,7 @@ def make_app(tmp_path, **overrides):
         "SQLALCHEMY_DATABASE_URI": "sqlite://",
         "MAIL_BACKEND": "memory",
         "TESTING": True,
+        "PUBLIC_CACHE_SECONDS": 0,  # tests change data between requests; the cache tests turn it on
     }
     config.update(overrides)
     app = create_app(config)
@@ -57,6 +58,13 @@ def csrf(client) -> str:
     cookie = client.get_cookie("mb_csrf")
     assert cookie is not None
     return cookie.value
+
+
+def signed_place(client, location: dict) -> dict:
+    """An area as the place search hands it out: with the signature PATCH /api/me needs before it saves a name."""
+    from app.api.account import PLACE_FIELDS, sign_place
+    with client.application.app_context():
+        return {**location, "signature": sign_place({f: location.get(f) for f in PLACE_FIELDS})}
 
 
 def post(client, path, json=None, method="POST", **headers):

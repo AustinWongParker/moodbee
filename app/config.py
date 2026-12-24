@@ -1,12 +1,14 @@
 """Settings, read only from the environment and the private `data/.env` file.
 
 Variables:
-    MOODBEE_ENV        dev | uat | production (default dev)
+    MOODBEE_ENV        dev | uat | production (default dev; on Render it must be production)
     MOODBEE_DATA_DIR   folder for .env, the local database and the dev mail log (default <repo>/data)
     SECRET_KEY         signs cookies and hashes codes. Generated into data/.env outside production.
     DATABASE_URL       Postgres on Render. Without it: SQLite at <data>/moodbee.db
     RESEND_API_KEY     sends sign-in emails. Without it (dev/uat): codes go to <data>/dev-mail.log
-    MAIL_FROM          sender address, e.g. "Moodbee <hello@moodbee.org>"
+    MAIL_FROM          sender address, e.g. "Moodbee <hello@moodbee.org>" (required in production with a Resend key)
+    TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY
+                       Cloudflare Turnstile "I'm human" check on the sign-in form. On only when both are set.
     ANTHROPIC_API_KEY  AI summaries (used later)
     PORT               port to listen on
 """
@@ -27,6 +29,9 @@ LEAKED_SECRET_KEYS = frozenset({
     "yeah, not actually a secret",
 })
 MIN_SECRET_KEY_LENGTH = 32
+# Host names the server answers to (any port). A leading dot also accepts every subdomain.
+LOCAL_HOSTS = ("localhost", "127.0.0.1", "[::1]")
+PRODUCTION_HOSTS = ("moodbee.org", "www.moodbee.org", ".onrender.com")
 
 
 class ConfigError(RuntimeError):
@@ -84,6 +89,9 @@ def load(overrides: dict | None = None) -> dict:
     env = (overrides.get("MOODBEE_ENV") or os.environ.get("MOODBEE_ENV") or "dev").strip().lower()
     if env not in ENVIRONMENTS:
         raise ConfigError(f"MOODBEE_ENV must be one of {', '.join(ENVIRONMENTS)}, not {env!r}")
+    if os.environ.get("RENDER") and env != "production":
+        # Render sets RENDER on its servers. Anything but production there would turn on test-only behaviour.
+        raise ConfigError("This is a Render server: set MOODBEE_ENV=production.")
 
     secret = check_secret_key(overrides.get("SECRET_KEY") or _ensure_secret_key(env, folder), env)
     if env == "production" and not os.environ.get("DATABASE_URL", "").strip() and \
@@ -91,6 +99,12 @@ def load(overrides: dict | None = None) -> dict:
         # Render's disk is wiped on every deploy: a SQLite file there would quietly lose everyone's diary.
         raise ConfigError("DATABASE_URL is not set. Production refuses to start without its database.")
     resend_key = os.environ.get("RESEND_API_KEY", "").strip()
+    mail_from = os.environ.get("MAIL_FROM", "").strip()
+    if env == "production" and resend_key and not mail_from:
+        # Resend's default test sender only delivers to the Resend account's owner.
+        raise ConfigError("MAIL_FROM is not set. Set it to the moodbee sender, e.g. Moodbee <hello@moodbee.org>.")
+    turnstile_site = os.environ.get("TURNSTILE_SITE_KEY", "").strip()
+    turnstile_secret = os.environ.get("TURNSTILE_SECRET_KEY", "").strip()
 
     config = {
         "MOODBEE_ENV": env,
@@ -99,10 +113,17 @@ def load(overrides: dict | None = None) -> dict:
         "SQLALCHEMY_DATABASE_URI": database_url(folder),
         "SQLALCHEMY_ENGINE_OPTIONS": {"pool_pre_ping": True},
         "RESEND_API_KEY": resend_key,
-        "MAIL_FROM": os.environ.get("MAIL_FROM", "Moodbee <onboarding@resend.dev>").strip(),
+        "MAIL_FROM": mail_from or "Moodbee <onboarding@resend.dev>",
         # resend | log (dev-mail.log + console) | memory (tests) | none (production without a key)
         "MAIL_BACKEND": "resend" if resend_key else ("log" if env != "production" else "none"),
         "ANTHROPIC_API_KEY": os.environ.get("ANTHROPIC_API_KEY", "").strip(),
+        "TURNSTILE_SITE_KEY": turnstile_site,
+        "TURNSTILE_SECRET_KEY": turnstile_secret,
+        "TURNSTILE_ON": bool(turnstile_site and turnstile_secret),
+        # Checked by app/security.py on every request (Flask's TRUSTED_HOSTS can't match "[::1]" in Werkzeug 3.1).
+        # Tests use the test client's default host, localhost.
+        "ALLOWED_HOSTS": (PRODUCTION_HOSTS + (("localhost",) if overrides.get("TESTING") else ())
+                          if env == "production" else LOCAL_HOSTS),
         # Cookies: Secure everywhere except local dev, which runs on plain http://localhost.
         "COOKIE_SECURE": env != "dev",
         "RATELIMIT_STORAGE_URI": "memory://",
@@ -111,4 +132,6 @@ def load(overrides: dict | None = None) -> dict:
         "JSON_SORT_KEYS": False,
     }
     config.update(overrides)
+    if "TURNSTILE_ON" not in overrides:
+        config["TURNSTILE_ON"] = bool(config["TURNSTILE_SITE_KEY"] and config["TURNSTILE_SECRET_KEY"])
     return config

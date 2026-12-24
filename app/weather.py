@@ -214,5 +214,8 @@ def geocode(query: str) -> list[dict]:
         parts = [item.get("name"), item.get("admin1"), item.get("country")]
         label = ", ".join(dict.fromkeys(str(p) for p in parts if p))[:120]
         places.append({"name": label, "latitude": round(lat, 2), "longitude": round(lon, 2),
-                       "timezone": item.get("timezone")})
+                       "timezone": item.get("timezone"),
+                       "region": (str(item["admin1"])[:120] if item.get("admin1") else None),
+                       "country_code": (str(item["country_code"]).upper()[:2] if item.get("country_code") else None),
+                       "country_name": (str(item["country"])[:120] if item.get("country") else None)})
     return places

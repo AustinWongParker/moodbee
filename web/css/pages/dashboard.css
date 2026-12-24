@@ -1,0 +1,152 @@
+/* Dashboard (home after sign-in). Chart styles match Insights. */
+
+/* Greeting and today's check-ins */
+.dash-hello {
+  display: grid; grid-template-columns: 1fr auto auto; gap: 1rem 1.5rem; align-items: center;
+  background: var(--honey-100) url("/img/honeycomb.svg"); border: 2px solid var(--honey-200);
+}
+/* inline-block: the heading is as wide as its words, so the bee (js/bee-flight.js) loops around them */
+.dash-hello h1 { margin: 0; display: inline-block; }
+.dash-hello__date { margin: .1rem 0 .4rem; color: var(--muted); font-weight: 600; }
+.dash-hello__status { margin: 0; }
+.dash-hello__cta { white-space: nowrap; }
+
+.dash-slots { list-style: none; margin: 0; padding: 0; display: flex; gap: .75rem; }
+.dash-slot { display: flex; flex-direction: column; align-items: center; gap: .25rem; font-size: .8rem; color: var(--muted); font-weight: 600; }
+.dash-slot__link {
+  display: flex; flex-direction: column; align-items: center; gap: .25rem; color: inherit; text-decoration: none;
+  border-radius: 12px; padding: .15rem;
+}
+.dash-slot__link:hover .dash-slot__dot { border-color: var(--honey-500); }
+.dash-slot__link:focus-visible { box-shadow: var(--focus); }
+.dash-slot__dot {
+  position: relative; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
+  border: 2px dashed var(--honey-400); background: #fff7dc; color: #b07d00;
+}
+.dash-slot__dot svg { width: 24px; height: 24px; }
+.dash-slot__plus {
+  position: absolute; right: -4px; bottom: -4px; width: 18px; height: 18px; border-radius: 50%;
+  display: grid; place-items: center; font-size: .8rem; font-weight: 800; line-height: 1;
+  background: var(--charcoal-900); color: var(--honey-500);
+}
+.dash-slot--done .dash-slot__dot {
+  /* white inside: the face pictures have a near-white background that would show as a square on honey */
+  background: #fff; border: 3px solid var(--honey-500);
+  box-shadow: 0 0 0 3px rgb(244 196 48 / 45%), 0 0 16px 5px rgb(244 196 48 / 65%);
+  animation: dash-glow 2.6s ease-in-out infinite;
+}
+.dash-slot--done .dash-slot__label { color: var(--charcoal-900); }
+.dash-slot__tick {
+  position: absolute; right: -6px; bottom: -6px; width: 20px; height: 20px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--success); color: #fff; border: 2px solid var(--surface);
+}
+.dash-slot__tick svg { width: 12px; height: 12px; }
+@keyframes dash-glow {
+  50% { box-shadow: 0 0 0 5px rgb(244 196 48 / 25%), 0 0 22px 7px rgb(244 196 48 / 45%); }
+}
+@media (prefers-reduced-motion: reduce) { .dash-slot--done .dash-slot__dot { animation: none; } }
+.dash-slot--done .dash-slot__dot { border: 2px solid var(--honey-500); }
+.dash-slot--now .dash-slot__dot { box-shadow: 0 0 0 3px var(--honey-400); }
+.dash-slot--now .dash-slot__label { color: var(--charcoal-900); }
+.dash-slot__face { width: 40px; height: 40px; border-radius: 50%; } /* the picture is square: keep it inside the ring */
+
+@media (max-width: 47.99rem) {
+  .dash-hello { grid-template-columns: 1fr; text-align: left; }
+  .dash-slots { justify-content: space-around; }
+  .dash-hello__cta { width: 100%; justify-content: center; text-align: center; }
+}
+
+.dash-empty { text-align: center; padding: 2rem 1.25rem; margin-top: 1rem; }
+.dash-empty img { margin: 0 auto .75rem; width: 64px; }
+.dash-empty p { max-width: 34rem; margin-left: auto; margin-right: auto; }
+
+/* % change tiles */
+.dash-changes { display: grid; gap: 1rem; grid-template-columns: 1fr 1fr; margin-top: 1rem; }
+.dash-changes .card { margin: 0; padding: 1rem; }
+.dash-change { border-left: 6px solid var(--line); }
+.dash-change__label { margin: 0; font-size: .85rem; color: var(--muted); font-weight: 600; }
+.dash-change__value { margin: .1rem 0; font-size: 1.9rem; font-weight: 750; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.dash-change__arrow { font-size: 1.1rem; margin-right: .35rem; vertical-align: .15em; }
+.dash-change__note { margin: 0; font-size: .82rem; color: var(--muted); }
+.dash-change--up { border-left-color: #2f8a3e; }
+.dash-change--up .dash-change__value { color: #23692f; }
+.dash-change--down { border-left-color: var(--blue, #257de0); }
+.dash-change--down .dash-change__value { color: #1b5fae; }
+.dash-change--flat .dash-change__value, .dash-change--none .dash-change__value { color: var(--charcoal-600); }
+.dash-explain { color: var(--muted); font-size: .82rem; margin: .5rem 0 0; }
+@media (max-width: 30rem) {
+  .dash-changes { gap: .6rem; }
+  .dash-changes .card { padding: .8rem; }
+  .dash-change__value { font-size: 1.5rem; }
+}
+
+/* Cards */
+.dash-card { margin-top: 1rem; }
+.dash-card h2 { margin-bottom: .25rem; }
+.dash-card__head { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: flex-start; justify-content: space-between; }
+.dash-sub { color: var(--muted); font-size: .92rem; margin-bottom: .5rem; }
+.dash-muted { color: var(--muted); margin: 0; }
+.dash-basis { color: var(--muted); font-size: .82rem; margin: .5rem 0 0; }
+.dash-grid { display: grid; gap: 0 1rem; }
+@media (min-width: 48rem) { .dash-grid { grid-template-columns: 1fr 1fr; align-items: start; } }
+.dash-callout { padding: 1rem; border: 2px dashed var(--line); border-radius: var(--radius); background: var(--cream); }
+.dash-callout p { margin-top: 0; }
+
+/* Range picker: radio buttons drawn as a segmented control (as on Insights) */
+.dash-range { display: inline-flex; border: 2px solid var(--charcoal-900); border-radius: 999px; padding: 2px; margin: 0; background: var(--surface); }
+.dash-range label { position: relative; cursor: pointer; }
+.dash-range input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.dash-range span { display: block; padding: .35rem .8rem; border-radius: 999px; font-weight: 700; font-size: .88rem; }
+.dash-range input:checked + span { background: var(--charcoal-900); color: var(--honey-500); }
+.dash-range input:focus-visible + span { box-shadow: var(--focus); }
+
+.dash-legend { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin-bottom: .4rem; font-size: .88rem; }
+.dash-legend__item { display: inline-flex; align-items: center; gap: .4rem; }
+.dash-legend__key { display: inline-block; }
+.dash-legend__key--dot { width: .65rem; height: .65rem; border-radius: 50%; }
+.dash-legend__key--line { width: 1.2rem; height: 3px; border-radius: 2px; }
+
+/* SVG charts (same look as Insights) */
+.chart { position: relative; width: 100%; min-height: 10rem; }
+.chart svg, #weather-strip svg { display: block; overflow: visible; touch-action: pan-y; }
+.chart__grid { stroke: #efe7d3; stroke-width: 1; }
+.chart__tick { fill: var(--muted); font-size: 11px; font-family: var(--font); }
+.chart__cross { stroke: var(--charcoal-600); stroke-width: 1; }
+.chart__ring { stroke: var(--surface); stroke-width: 1.5; }
+.chart__tip {
+  position: absolute; z-index: 5; pointer-events: none; min-width: 9rem;
+  background: var(--charcoal-900); color: #f5f1e6; border-radius: var(--radius-sm); padding: .45rem .6rem;
+  font-size: .8rem; box-shadow: var(--shadow);
+}
+.chart__tip-title { font-weight: 700; color: var(--honey-400); margin-bottom: .15rem; }
+.chart__tip-row { display: flex; align-items: center; gap: .4rem; }
+.chart__tip-row strong { margin-left: auto; padding-left: .75rem; }
+.chart__tip .key { width: .6rem; height: .6rem; border-radius: 50%; box-shadow: 0 0 0 1.5px #f5f1e6; }
+
+#weather-strip { margin-top: .4rem; border-top: 1px solid #f3ecda; padding-top: .4rem; }
+.dash-strip__caption { color: var(--muted); font-size: .8rem; margin: .2rem 0 0; }
+
+/* Weather today */
+.dash-wx { display: flex; align-items: center; gap: 1rem; }
+.dash-wx-icon { flex: none; }
+.dash-wx__text p { margin: 0; }
+.dash-wx__kind { font-weight: 700; font-size: 1.1rem; }
+.dash-wx__temps strong { font-size: 1.4rem; }
+
+/* A few numbers */
+.dash-stats { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: .9rem 1rem; }
+.dash-stat p { margin: 0; }
+.dash-stat__label { font-size: .8rem; color: var(--muted); font-weight: 600; }
+.dash-stat__value { display: flex; align-items: center; gap: .4rem; font-weight: 750; font-size: 1.1rem; overflow-wrap: anywhere; }
+.dash-stat__note { font-size: .78rem; color: var(--muted); }
+.dash-face { flex: none; }
+.dash-more { margin: 1rem 0 0; font-weight: 600; }
+
+/* Phones: 44px tap targets */
+@media (pointer: coarse), (max-width: 47.99rem) {
+  .dash-range span { min-height: 2.75rem; display: flex; align-items: center; }
+  .dash-more a { display: inline-block; padding: .6rem 0; }
+}
+
+/* The flying bee (js/bee-flight.js): only the bee itself takes clicks */
+.bee-flight .bee-flight__alive { pointer-events: auto; cursor: pointer; }

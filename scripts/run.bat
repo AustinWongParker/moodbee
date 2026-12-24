@@ -1,5 +1,5 @@
 @echo off
-rem Shared by start.bat, uat.bat and the preview (.claude/launch.json).
+rem Shared by uat.bat and the preview (.claude/launch.json).
 rem Creates .venv and installs requirements when needed, updates the database, then runs moodbee on PORT.
 setlocal
 cd /d "%~dp0.."

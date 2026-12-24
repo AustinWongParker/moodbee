@@ -505,7 +505,7 @@ function renderWords() {
 
 const AI_REASONS = {
   not_configured: "AI summaries aren't set up on this site yet, so the button is turned off.",
-  not_opted_in: "AI summaries are off. They need your notes to be sent to Anthropic, so they only work if you turn them on in Settings.",
+  not_opted_in: "AI summaries are off. They need your notes to be sent to an AI service, so they only work if you turn them on in Settings.",
   used_today: "You've had today's summary. You can ask for a new one tomorrow.",
   site_cap: "moodbee has reached today's limit for AI summaries. Please try again tomorrow.",
 };
@@ -515,10 +515,10 @@ function renderAi(s) {
   const body = $("ai-body");
   card.hidden = false;
   body.replaceChildren();
-  body.append(el("p", "ins-sub", "A short, kind summary of what seems to lift and lower your mood, written by Claude, an AI made by Anthropic. It is a reflection on your diary, not medical advice."));
+  body.append(el("p", "ins-sub", "A short, kind summary of what seems to lift and lower your mood, written by AI. It is a reflection on your diary, not medical advice."));
   const note = el("p", "ins-ai__privacy");
   note.append(el("strong", "", "What is sent: "),
-    `when you press the button, the moods, tags, notes and weather from your last ${s.period_days} days are sent to Anthropic to write the summary. Your email and name are not sent.`);
+    `when you press the button, the moods, tags, notes and weather from your last ${s.period_days} days are sent to the AI service that writes it (Anthropic). Your email and name are not sent.`);
   body.append(note);
 
   const actions = el("div", "ins-ai__actions");

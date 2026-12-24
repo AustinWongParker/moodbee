@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>What's buzzing · moodbee</title>
+  <meta name="theme-color" content="#f4c430">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/img/icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="moodbee">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="icon" href="/img/bee-32-img.png">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/js/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/css/pages/buzzing.css">
+  <script src="/js/vendor/leaflet/leaflet.js" defer></script>
+  <script type="module" src="/js/layout.js"></script>
+  <script type="module" src="/js/pages/buzzing.js"></script>
+</head>
+<body data-page="buzzing">
+  <!-- moodbee:banner -->
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header" id="site-header"></header>
+
+  <main id="main" class="page buzz-page">
+    <div class="buzz-head">
+      <div>
+        <h1>What's buzzing</h1>
+        <p class="page__intro">Where the busy bees have been checking in, roughly. Only check-ins people chose to
+          share, placed about 10 km from where they are (in quiet areas, up to about 100 km), with no names.</p>
+      </div>
+      <div class="buzz-controls">
+        <fieldset class="buzz-switch" id="scope-switch">
+          <legend class="visually-hidden">Area</legend>
+          <label><input type="radio" name="scope" value="local"><span>Local</span></label>
+          <label><input type="radio" name="scope" value="country"><span>Country</span></label>
+          <label><input type="radio" name="scope" value="global" checked><span>Global</span></label>
+        </fieldset>
+        <fieldset class="buzz-switch buzz-switch--small">
+          <legend class="visually-hidden">Time</legend>
+          <label><input type="radio" name="hours" value="24" checked><span>24 hours</span></label>
+          <label><input type="radio" name="hours" value="168"><span>7 days</span></label>
+        </fieldset>
+      </div>
+    </div>
+
+    <div class="alert alert--error" id="buzz-error" role="alert"></div>
+    <p class="alert alert--info buzz-noarea" id="buzz-noarea" hidden>
+      You're seeing the whole world. <a href="/settings">Set your area in Settings</a> to zoom to your part of
+      it and see what's buzzing nearby.
+    </p>
+
+    <section class="buzz-map-card" aria-labelledby="map-heading">
+      <h2 class="visually-hidden" id="map-heading">Map of recent shared check-ins</h2>
+      <div class="buzz-map" id="buzz-map" aria-describedby="buzz-map-help"></div>
+      <p class="buzz-loading" id="buzz-loading">Finding the busy bees…</p>
+      <p class="visually-hidden" id="buzz-map-help">Drag or use the arrow keys to move the map, plus and minus
+        to zoom. Press Tab to reach each hive, face or group, and Enter to open it. The "How busy is it?" box in
+        the map's corner turns the shading of busy areas on and off.</p>
+    </section>
+
+    <div class="buzz-foot">
+      <p class="buzz-summary" id="buzz-summary"></p>
+      <p class="buzz-sim" id="buzz-sim" hidden></p>
+      <div class="buzz-key" aria-hidden="true">
+        <span><img src="/img/great5.png" alt="" width="20" height="20">great</span>
+        <span><img src="/img/happy4.png" alt="" width="20" height="20">happy</span>
+        <span><img src="/img/neutral3.png" alt="" width="20" height="20">neutral</span>
+        <span><img src="/img/upset2.png" alt="" width="20" height="20">upset</span>
+        <span><img src="/img/mad1.png" alt="" width="20" height="20">mad</span>
+        <span><b class="buzz-key__cell">7</b>a group of bees</span>
+        <span><img src="/img/map/hive.svg" alt="" width="22" height="22">a hive: more than 10 bees in one place</span>
+      </div>
+      <p class="buzz-credit">Map: <a href="https://leafletjs.com">Leaflet</a> and
+        <a href="https://www.naturalearthdata.com">Natural Earth</a> (outlines, cities, roads, lakes, parks,
+        airports) and the <a href="https://www.census.gov">US Census Bureau</a> (counties and US towns), served by moodbee, so no map company sees
+        where you look.</p>
+    </div>
+
+    <p class="visually-hidden" id="status" role="status" aria-live="polite"></p>
+  </main>
+
+  <footer class="site-footer" id="site-footer"></footer>
+</body>
+</html>

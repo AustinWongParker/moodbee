@@ -167,3 +167,72 @@ def test_archived_tag_stays_on_old_entries(client):
     # But it can't be put on a new entry.
     r = save(client, date=yesterday(), slot="night", tag_ids=[coffee])
     assert r.status_code == 400 and "archived" in r.get_json()["error"]
+
+
+def test_public_defaults_to_private(client):
+    sign_in(client)
+    entry = save(client, date=yesterday()).get_json()["entry"]
+    assert entry["is_public"] is False
+    assert client.get("/api/entries").get_json()["last_is_public"] is False
+
+
+@pytest.mark.parametrize("value", [None, "true", 1, 0, "yes", [], {}])
+def test_public_must_be_boolean(client, value):
+    sign_in(client)
+    r = save(client, date=yesterday(), is_public=value)
+    assert r.status_code == 400 and "is_public" in r.get_json()["error"]
+    entry = save(client, date=yesterday()).get_json()["entry"]
+    r = post(client, f"/api/entries/{entry['id']}", {"is_public": value}, method="PATCH")
+    assert r.status_code == 400
+    assert client.get(f"/api/entries/{entry['id']}").get_json()["entry"]["is_public"] is False
+
+
+def test_public_kept_when_not_sent(client):
+    sign_in(client)
+    entry = save(client, date=yesterday(), is_public=True).get_json()["entry"]
+    assert entry["is_public"] is True
+    # An upsert or a PATCH that leaves is_public out keeps it.
+    assert save(client, date=yesterday(), mood=1).get_json()["entry"]["is_public"] is True
+    r = post(client, f"/api/entries/{entry['id']}", {"note": "still shared"}, method="PATCH")
+    assert r.get_json()["entry"]["is_public"] is True
+    # Sending it changes it, both ways.
+    assert save(client, date=yesterday(), is_public=False).get_json()["entry"]["is_public"] is False
+    r = post(client, f"/api/entries/{entry['id']}", {"is_public": True}, method="PATCH")
+    assert r.get_json()["entry"]["is_public"] is True
+    assert client.get(f"/api/entries/{entry['id']}").get_json()["entry"]["is_public"] is True
+
+
+def test_last_is_public_follows_most_recent_save(client):
+    sign_in(client)
+    save(client, date=yesterday(), slot="morning", is_public=True)
+    assert client.get("/api/entries").get_json()["last_is_public"] is True
+    night = save(client, date=yesterday(), slot="night", is_public=False).get_json()["entry"]
+    assert client.get("/api/entries").get_json()["last_is_public"] is False
+    post(client, f"/api/entries/{night['id']}", {"is_public": True}, method="PATCH")
+    assert client.get("/api/entries").get_json()["last_is_public"] is True
+
+
+def test_two_saves_of_the_same_slot_at_once(app, client, monkeypatch):
+    """The other save lands between our look-up and our insert: ours is saved over it, no error."""
+    from app.api import entries
+    from app.models import MoodEntry, db
+    sign_in(client)
+    today = client.get("/api/entries").get_json()["today"]
+    real_parse_tags = entries.parse_tags
+    raced = []
+
+    def parse_tags_while_another_save_lands(value, user, entry):
+        if not raced:
+            raced.append(True)
+            with db.engine.begin() as conn:
+                conn.execute(db.insert(MoodEntry).values(
+                    user_id=user.id, date=date.fromisoformat(today), slot="morning", mood=2, note="other tab",
+                    is_public=False))
+        return real_parse_tags(value, user, entry)
+
+    monkeypatch.setattr(entries, "parse_tags", parse_tags_while_another_save_lands)
+    r = post(client, "/api/entries", {"date": today, "slot": "morning", "mood": 5, "note": "mine"})
+    assert r.status_code == 200, r.get_json()
+    assert r.get_json()["entry"]["mood"] == 5 and r.get_json()["created"] is False
+    listed = client.get(f"/api/entries?from={today}&to={today}").get_json()["entries"]
+    assert [(e["slot"], e["mood"], e["note"]) for e in listed] == [("morning", 5, "mine")]

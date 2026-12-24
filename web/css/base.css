@@ -63,7 +63,7 @@ a:hover { color: var(--charcoal-900); }
 }
 
 .skip-link {
-  position: absolute; left: .5rem; top: -3rem; z-index: 100;
+  position: absolute; left: .5rem; top: -3rem; z-index: 1200;
   padding: .5rem 1rem; background: var(--charcoal-900); color: var(--honey-500);
   border-radius: var(--radius-sm); font-weight: 700; text-decoration: none;
 }
@@ -84,9 +84,13 @@ a:hover { color: var(--charcoal-900); }
 .site-header {
   background: #fffdf6 url("/img/honeycomb.svg");
   border-bottom: 4px solid var(--honey-500);
+  /* Stays at the top while the page scrolls. Above the map's layers (Leaflet uses z-index up to 1000). */
+  position: sticky; top: 0; z-index: 1100;
 }
+/* Jumping to something on the page (#slot-night...) stops below the pinned header, not under it. */
+html { scroll-padding-top: 5rem; }
 .site-header__inner {
-  max-width: var(--max);
+  max-width: 76rem; /* wider than the page, so the logo, all seven labelled tabs and Log out fit in one row */
   margin: 0 auto;
   padding: .6rem 1rem;
   display: flex;
@@ -94,10 +98,11 @@ a:hover { color: var(--charcoal-900); }
   gap: 1rem;
   min-height: 3.75rem;
 }
-.site-header__logo { display: inline-flex; align-items: center; }
-.site-header__logo img { height: 2.1rem; width: auto; }
+/* The logo never gives up width to the nav: shrinking it would squash the wordmark */
+.site-header__logo { display: inline-flex; align-items: center; flex-shrink: 0; }
+.site-header__logo img { height: 2.1rem; width: auto; max-width: none; }
 @media (min-width: 48rem) { .site-header__logo img { height: 2.4rem; } }
-.site-header__actions { margin-left: auto; display: flex; gap: .5rem; align-items: center; }
+.site-header__actions { margin-left: auto; display: flex; gap: .5rem; align-items: center; flex-shrink: 0; white-space: nowrap; }
 
 /* App navigation: bottom tab bar on phones, inline in the header on wider screens */
 .app-nav {
@@ -107,10 +112,20 @@ a:hover { color: var(--charcoal-900); }
   background: var(--charcoal-900);
   border-top: 3px solid var(--honey-500);
 }
-.app-nav ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); height: var(--tabbar-h); }
+.app-nav ul { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: var(--tabbar-h); }
 .app-nav a {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem;
   height: 100%; color: #e9e4d8; text-decoration: none; font-size: .78rem; font-weight: 600;
+}
+.app-nav a span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-nav__short { display: none; }
+@media (max-width: 30rem) {
+  .app-nav a { font-size: .66rem; letter-spacing: -.01em; }
+  /* the long label stays for screen readers; the short one is what fits */
+  .app-nav a .app-nav__long {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  .app-nav a .app-nav__short { display: inline; }
 }
 .app-nav a svg { width: 1.4rem; height: 1.4rem; }
 .app-nav a[aria-current="page"] { color: var(--honey-500); }
@@ -130,6 +145,13 @@ body.has-tabbar { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bot
   .app-nav a[aria-current="page"] { background: var(--charcoal-900); color: var(--honey-500); }
   .app-nav a:focus-visible { box-shadow: var(--focus); border-radius: 999px; }
   body.has-tabbar { padding-bottom: 0; }
+}
+/* Medium screens: seven items don't fit beside the logo with labels, so show icons (label on hover) */
+@media (min-width: 48rem) and (max-width: 77.99rem) {
+  .app-nav a { padding: .5rem .6rem; }
+  .app-nav a span {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
 }
 
 /* Main content */
@@ -252,4 +274,8 @@ body.has-tabbar .install-hint { bottom: calc(var(--tabbar-h) + .75rem + env(safe
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+/* The user turned animations off in Settings (js/motion.js) */
+html.no-motion *, html.no-motion *::before, html.no-motion *::after {
+  transition: none !important; animation: none !important; scroll-behavior: auto !important;
 }

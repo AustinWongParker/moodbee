@@ -6,3 +6,11 @@
 .signin__code { font-size: 1.6rem; letter-spacing: .4em; text-align: center; font-variant-numeric: tabular-nums; }
 .signin__links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; margin: 1rem 0 0; font-size: .95rem; }
 .signin code { font-size: .9em; }
+.signin__check { margin: 0 0 1rem; min-height: 65px; }
+
+/* UAT-only "skip sign-in" box (js/pages/signin.js shows it only where the server allows it) */
+.signin__uat {
+  margin-top: 1.25rem; padding: .9rem 1rem; border: 2px dashed var(--honey-500); border-radius: 12px;
+  font-size: .9rem;
+}
+.signin__uat p { margin: 0 0 .75rem; }

@@ -15,7 +15,7 @@ def test_manifest_served_with_right_type(client):
     assert r.status_code == 200
     assert r.mimetype == "application/manifest+json"
     data = json.loads(r.get_data(as_text=True))
-    assert data["start_url"] == "/today" and data["display"] == "standalone"
+    assert data["start_url"] == "/dashboard" and data["display"] == "standalone"
     assert data["theme_color"] == "#f4c430" and data["background_color"] == "#fffaee"
     sizes = {(i["sizes"], i.get("purpose", "any")) for i in data["icons"]}
     assert {("192x192", "any"), ("512x512", "any"), ("512x512", "maskable")} <= sizes
@@ -110,3 +110,10 @@ def test_production_caches_worker_but_still_no_cache_header(tmp_path):
     r = client.get("/sw.js", base_url="https://www.moodbee.org")
     assert r.headers["Cache-Control"] == "no-cache"
     assert r.get_data() == client.get("/sw.js", base_url="https://www.moodbee.org").get_data()
+
+
+def test_worker_fetches_fresh_files_outside_production(client, tmp_path):
+    assert "const NETWORK_FIRST = true;" in client.get("/sw.js").get_data(as_text=True)
+    prod = make_app(tmp_path, MOODBEE_ENV="production").test_client()
+    body = prod.get("/sw.js", base_url="https://www.moodbee.org").get_data(as_text=True)
+    assert "const NETWORK_FIRST = false;" in body

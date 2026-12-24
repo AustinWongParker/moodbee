@@ -17,6 +17,10 @@ from .config import WEB_DIR
 
 bp = Blueprint("pwa", __name__)
 SHELL_FOLDERS = ("css", "js", "img")
+# Not stored ahead on phones: the What's buzzing map outlines are large and only that page needs them
+# (it loads them from the network), and READMEs/licences aren't used by pages.
+SHELL_SKIP = ("img/map/",)
+SHELL_SKIP_NAMES = ("README.md", "LICENSE")
 OFFLINE_PAGE = "/offline"
 _cache: dict[str, str] = {}
 
@@ -26,7 +30,8 @@ def shell_files() -> list[str]:
     urls = []
     for folder in SHELL_FOLDERS:
         for path in sorted((WEB_DIR / folder).rglob("*")):
-            if path.is_file():
+            rel = path.relative_to(WEB_DIR).as_posix()
+            if path.is_file() and not rel.startswith(SHELL_SKIP) and path.name not in SHELL_SKIP_NAMES:
                 urls.append("/" + path.relative_to(WEB_DIR).as_posix())
     return urls
 
@@ -39,8 +44,12 @@ def _build_worker() -> str:
         digest.update((WEB_DIR / name).read_bytes())
     version = digest.hexdigest()[:12]
     shell = [OFFLINE_PAGE, *shell_files()]
+    # Outside production, files change while the server runs: the worker fetches them fresh every time and only
+    # falls back to its copy when offline, so testers never see an old page after an edit.
+    fresh = current_app.config["MOODBEE_ENV"] != "production"
     return (template
             .replace('"__MOODBEE_VERSION__"', json.dumps(version))
+            .replace('"__MOODBEE_NETWORK_FIRST__"', json.dumps(fresh))
             .replace('["__MOODBEE_SHELL__"]', json.dumps(shell)))
 
 

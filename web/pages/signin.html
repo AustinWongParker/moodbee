@@ -35,7 +35,11 @@
           <input class="input" id="email" name="email" type="email" autocomplete="email" inputmode="email"
                  required maxlength="254" aria-describedby="email-error">
         </div>
+        <!-- Cloudflare Turnstile "I'm human" check: filled in by js/pages/signin.js when the server turns it on -->
+        <div class="signin__check" id="human-check" hidden></div>
         <button class="btn btn--block" type="submit">Email me a code</button>
+        <!-- Test-only "skip sign-in" box: filled in by js/pages/signin.js where the server allows it -->
+        <div class="signin__uat" id="uat-shortcut" hidden></div>
       </form>
 
       <form id="code-form" novalidate hidden>

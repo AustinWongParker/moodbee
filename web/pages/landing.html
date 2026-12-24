@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>moodbee: a gentle mood tracker</title>
-  <meta name="description" content="Three quick check-ins a day. See how sleep, food, friends and the weather shape your mood.">
+  <meta name="description" content="Three quick check-ins a day. See what shapes your mood, and how people near you, in your country and around the world are feeling.">
   <meta name="theme-color" content="#f4c430">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/img/icons/apple-touch-icon.png">
@@ -28,7 +28,8 @@
         <div class="hero__text">
           <h1>How are you <span class="hero__accent">bee-ing</span> today?</h1>
           <p class="hero__lead">Three quick check-ins a day: morning, afternoon and night. Pick a face, jot a note,
-            and moodbee shows you what lifts your mood and what drags it down.</p>
+            and moodbee shows you what lifts your mood and what drags it down. Then see how the other busy bees
+            are doing, near you, across your country and around the world.</p>
           <div class="hero__actions">
             <a class="btn btn--honey" href="/signin">Start tracking, it's free</a>
             <a class="btn btn--ghost" href="/about">About moodbee</a>
@@ -39,36 +40,81 @@
       </div>
     </section>
 
-    <section class="faces-strip" aria-label="The five moods">
-      <ul class="faces-strip__list">
-        <li><img src="/img/mad1.png" alt="" width="64" height="64"><span>Mad</span></li>
-        <li><img src="/img/upset2.png" alt="" width="64" height="64"><span>Upset</span></li>
-        <li><img src="/img/neutral3.png" alt="" width="64" height="64"><span>Okay</span></li>
-        <li><img src="/img/happy4.png" alt="" width="64" height="64"><span>Happy</span></li>
-        <li><img src="/img/great5.png" alt="" width="64" height="64"><span>Great</span></li>
-      </ul>
-    </section>
+    <section class="peek page" aria-labelledby="peek-heading">
+      <h2 id="peek-heading" class="peek__title">Take a peek inside</h2>
 
-    <section class="features page">
-      <h2 class="visually-hidden">What you can do</h2>
-      <div class="grid grid--3">
-        <article class="card feature">
+      <article class="card peek-hero">
+        <figure class="peek-hero__map">
+          <img src="/img/preview/heatmap.svg" alt="Sample heat map of the United States: honeycomb cells glow darker where more people shared a check-in, with hives over the busiest cities" width="960" height="560">
+        </figure>
+        <div class="peek-hero__text">
+          <p class="peek__kicker">What's buzzing</p>
+          <h3>See where the bees are buzzing</h3>
+          <p>A live map of shared check-ins, with a honeycomb heat map that glows darker where more people are
+            checking in. When more than 10 bees buzz in one place, a hive opens: tap it to see how they feel.</p>
+          <p>Zoom from the whole world to your country, your state and the towns around you.</p>
+          <p class="peek__note">Every check-in is private unless you choose to share it. Shared ones are anonymous
+            and placed only near your town, never your exact spot.</p>
+        </div>
+      </article>
+
+      <div class="peek-grid">
+        <article class="card peek-card">
+          <div class="peek-card__shot peek-checkin" aria-hidden="true">
+            <p class="peek-checkin__head"><span>Night</span><span class="peek-pill">Now</span></p>
+            <p class="peek-checkin__ask">How are you winding down?</p>
+            <ul class="peek-checkin__faces">
+              <li><img src="/img/mad1.png" alt="" width="34" height="34"></li>
+              <li><img src="/img/upset2.png" alt="" width="34" height="34"></li>
+              <li><img src="/img/neutral3.png" alt="" width="34" height="34"></li>
+              <li class="is-picked"><img src="/img/happy4.png" alt="" width="34" height="34"></li>
+              <li><img src="/img/great5.png" alt="" width="34" height="34"></li>
+            </ul>
+            <p class="peek-checkin__note">Walked the dog by the lake</p>
+          </div>
           <h3>Check in</h3>
           <p>Morning, afternoon, night. One tap for a face, a note if you like, and quick tags like
             <em>walked the dog</em> or <em>slept badly</em>.</p>
         </article>
-        <article class="card feature">
+
+        <article class="card peek-card">
+          <div class="peek-card__shot peek-cal" aria-hidden="true"><img src="/img/happy4.png" alt="" width="20" height="20"><img src="/img/great5.png" alt="" width="20" height="20"><img src="/img/neutral3.png" alt="" width="20" height="20"><img src="/img/happy4.png" alt="" width="20" height="20"><img src="/img/upset2.png" alt="" width="20" height="20"><img src="/img/happy4.png" alt="" width="20" height="20"><img src="/img/great5.png" alt="" width="20" height="20"><img src="/img/neutral3.png" alt="" width="20" height="20"><img src="/img/happy4.png" alt="" width="20" height="20"><img src="/img/happy4.png" alt="" width="20" height="20"><img src="/img/mad1.png" alt="" width="20" height="20"><img src="/img/neutral3.png" alt="" width="20" height="20"><img src="/img/great5.png" alt="" width="20" height="20"><img src="/img/great5.png" alt="" width="20" height="20"><img src="/img/happy4.png" alt="" width="20" height="20"><img src="/img/neutral3.png" alt="" width="20" height="20"><img src="/img/upset2.png" alt="" width="20" height="20"><img src="/img/happy4.png" alt="" width="20" height="20"><img src="/img/happy4.png" alt="" width="20" height="20"><img src="/img/great5.png" alt="" width="20" height="20"><img src="/img/happy4.png" alt="" width="20" height="20"><img src="/img/neutral3.png" alt="" width="20" height="20"><img src="/img/happy4.png" alt="" width="20" height="20"><img src="/img/great5.png" alt="" width="20" height="20"><img src="/img/happy4.png" alt="" width="20" height="20"><img src="/img/upset2.png" alt="" width="20" height="20"><img src="/img/neutral3.png" alt="" width="20" height="20"><img src="/img/happy4.png" alt="" width="20" height="20"></div>
           <h3>See your month</h3>
           <p>A calendar of faces. Hover or tap a day to read what you wrote.</p>
         </article>
-        <article class="card feature">
+
+        <article class="card peek-card">
+          <div class="peek-card__shot peek-bars" aria-hidden="true">
+            <p><span>Walked the dog</span><b class="peek-bar peek-bar--up peek-bar--80"></b><i>+0.8</i></p>
+            <p><span>Sunny day</span><b class="peek-bar peek-bar--up peek-bar--45"></b><i>+0.4</i></p>
+            <p><span>Slept badly</span><b class="peek-bar peek-bar--down peek-bar--95"></b><i>−1.1</i></p>
+          </div>
           <h3>Find patterns</h3>
           <p>Insights link your mood to your tags and your local weather. An AI summary of your notes is there
             if you choose to turn it on.</p>
         </article>
+
+        <article class="card peek-card">
+          <div class="peek-card__shot peek-trend" aria-hidden="true">
+            <svg viewBox="0 0 200 90" focusable="false">
+              <path class="peek-trend__grid" d="M0 22 H200 M0 45 H200 M0 68 H200"/>
+              <path class="peek-trend__line peek-trend__line--global" d="M0 50 C30 48 50 52 80 47 S130 44 160 30 S190 40 200 38"/>
+              <path class="peek-trend__line peek-trend__line--country" d="M0 58 C30 55 50 60 80 52 S120 50 150 54 S185 42 200 40"/>
+              <path class="peek-trend__line peek-trend__line--local" d="M0 62 C25 60 45 64 70 55 S100 70 118 74 S150 30 170 24 S195 30 200 28"/>
+              <circle class="peek-trend__event" cx="118" cy="74" r="4"/>
+            </svg>
+            <p class="peek-trend__key"><span class="k-local">Near you</span><span class="k-country">Country</span><span class="k-global">Global</span></p>
+          </div>
+          <h3>See how others are doing</h3>
+          <p>Mood trends for your state, your country and the whole world, and how they shift when big things
+            happen, like an election.</p>
+        </article>
       </div>
-      <p class="features__privacy">Your notes are private. They only leave moodbee if you switch on AI summaries,
-        and you can export or delete everything at any time.</p>
+
+      <p class="features__privacy">Pictures above use sample data. Your check-ins are private unless you share
+        them. Notes only leave moodbee if you switch on AI summaries, and you can export or delete everything at
+        any time.</p>
+      <p class="peek__cta"><a class="btn btn--honey" href="/signin">Start tracking, it's free</a></p>
     </section>
   </main>
 

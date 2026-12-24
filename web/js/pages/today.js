@@ -2,12 +2,35 @@
 // /today shows today; /today?date=YYYY-MM-DD shows an earlier day (backfill).
 import { api } from "../api.js";
 import { session } from "../layout.js";
+import { isLateNight, slotAt } from "../slots.js";
+import { offerDeviceZone } from "../tz-prompt.js";
 
 const SLOTS = [
   { key: "morning", label: "Morning", hint: "How did the day start?" },
-  { key: "afternoon", label: "Afternoon & evening", hint: "How was the middle of the day?" },
+  { key: "afternoon", label: "Afternoon", hint: "How was the afternoon and evening?" },
   { key: "night", label: "Night", hint: "How are you winding down?" },
 ];
+// Same icons as the dashboard: sunrise, sun, moon (fixed markup, no user data).
+const SLOT_ICON = {
+  morning: '<path d="M4 18h16M7 18a5 5 0 0 1 10 0M12 7v3M5.6 10.6l1.8 1.8M18.4 10.6l-1.8 1.8M3 14.5h2M19 14.5h2"/>',
+  afternoon: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M3 12h2M19 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  night: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+};
+// The slot's icon; once that check-in is saved it glows and gets a tick, so "done" shows at a glance.
+const TICK = '<path d="M5 12.5l4.5 4.5L19 7.5"/>';
+function doneIcon(slotKey, done) {
+  const icon = svgIcon(SLOT_ICON[slotKey], `slot__toggle-icon${done ? " slot__toggle-icon--done" : ""}`);
+  if (done) icon.append(svgIcon(TICK, "slot__tick"));
+  return icon;
+}
+function svgIcon(paths, className) {
+  const span = document.createElement("span");
+  span.className = className;
+  span.setAttribute("aria-hidden", "true");
+  span.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+    stroke-linejoin="round">${paths}</svg>`;
+  return span;
+}
 const MOODS = [
   { value: 1, name: "mad", label: "Mad" },
   { value: 2, name: "upset", label: "Upset" },
@@ -21,10 +44,15 @@ const NOTE_MAX = 2000;
 const state = {
   date: null, today: null, earliest: null,
   tags: [], categories: [],
+  hasArea: false,     // the user has set an area in Settings (needed for the map)
+  aiNotes: false,     // AI summaries are on (Settings), so notes are also read for the user's own summary
+  lastPublic: false,  // public/private choice on the most recently saved check-in, preselected on new ones
   entries: {},   // slot -> entry from the API
   drafts: {},    // slot -> { mood, note, tagIds: Set }
   editing: {},   // slot -> true while the form is open
   addingTag: {}, // slot -> true while the "add tag" form is open
+  open: {},      // slot -> true/false once the user opens or folds a card; otherwise the clock decides
+  shownSlot: null, // the part of the day (device clock) the cards were last arranged for
 };
 
 const $ = (id) => document.getElementById(id);
@@ -61,11 +89,13 @@ function longDate(iso) {
   });
 }
 
-function currentSlot() {
-  const hour = new Date().getHours();
-  if (hour >= 4 && hour < 12) return "morning";
-  if (hour >= 12 && hour < 18) return "afternoon";
-  return "night";
+// The part of the day on the clock of the account's time zone, the one the server's "today" uses (js/slots.js).
+let accountZone = null;
+const currentSlot = () => slotAt(new Date(), accountZone);
+const lateNight = () => isLateNight(new Date(), accountZone);
+// The day whose check-in is happening now: today, except from midnight to 3:59am, when it's still last night.
+function activeDay() {
+  return lateNight() ? addDays(state.today, -1) : state.today;
 }
 
 function showError(message) { errorEl.textContent = message || ""; }
@@ -76,6 +106,7 @@ function draftFrom(entry) {
     mood: entry?.mood ?? null,
     note: entry?.note ?? "",
     tagIds: new Set((entry?.tags ?? []).map((t) => t.id)),
+    isPublic: entry ? entry.is_public : state.lastPublic,
   };
 }
 
@@ -83,10 +114,14 @@ function draftFrom(entry) {
 
 function render() {
   const isToday = state.date === state.today;
-  $("today-heading").textContent = isToday ? "Today" : "Catching up";
-  $("today-date").textContent = isToday
-    ? `${longDate(state.date)}. Pick a face for each part of the day.`
-    : `${longDate(state.date)}. Filling in an earlier day.`;
+  const isActive = state.date === activeDay();   // the day whose check-in is happening now
+  const lastNight = isActive && !isToday;         // after midnight, before 4am
+  $("today-heading").textContent = lastNight ? "Tonight" : isToday ? "Today" : "Catching up";
+  $("today-date").textContent = lastNight
+    ? `${longDate(state.date)}. It's after midnight, so this is still that night's check-in.`
+    : isToday
+      ? `${longDate(state.date)}. Pick a face for each part of the day.`
+      : `${longDate(state.date)}. Filling in an earlier day.`;
   const input = $("day-input");
   input.value = state.date;
   input.max = state.today;
@@ -95,23 +130,61 @@ function render() {
   $("day-next").disabled = state.date >= state.today;
   $("day-today").hidden = isToday;
 
-  slotsEl.replaceChildren(...SLOTS.map((s) => renderCard(s, isToday && s.key === currentSlot())));
+  state.shownSlot = currentSlot();
+  slotsEl.replaceChildren(...SLOTS.map((s) => renderCard(s, isActive && s.key === state.shownSlot)));
+}
+
+// When the page loads (or the day or the part of the day changes), exactly one card is open: the one for the
+// device's clock, on whatever day is shown (8pm opens Night). After that, the user's own open/fold choices win,
+// and a saved check-in they chose to edit stays open.
+function isOpen(slotKey) {
+  if (state.open[slotKey] !== undefined) return state.open[slotKey];
+  if (state.editing[slotKey] && state.entries[slotKey]) return true;
+  return slotKey === currentSlot();
+}
+
+function toggle(slotKey) {
+  state.open[slotKey] = !isOpen(slotKey);
+  rerender(slotKey, `#slot-${slotKey}-toggle`);
 }
 
 function renderCard(slot, isNow) {
   const entry = state.entries[slot.key];
   const editing = !entry || state.editing[slot.key];
+  const open = isOpen(slot.key);
   const headingId = `slot-${slot.key}-title`;
+  const bodyId = `slot-${slot.key}-body`;
   const card = h("li", {
-    class: `card slot${isNow ? " slot--now" : ""}${entry ? " slot--saved" : ""}`,
+    class: `card slot${isNow ? " slot--now" : ""}${entry ? " slot--saved" : ""}${open ? "" : " slot--folded"}`,
     id: `slot-${slot.key}`,
     "aria-labelledby": headingId,
   });
-  const head = h("div", { class: "slot__head" },
-    h("h2", { id: headingId, text: slot.label }),
+  // Folded, the header still says how that check-in went: its face and mood. Nothing for an empty one (no
+  // Done pill already says so); the empty span keeps the chevron on the right.
+  const status = entry
+    ? h("span", { class: "slot__toggle-status" },
+        h("img", { class: "slot__toggle-face", src: faceSrc(entry.mood), alt: "", width: 28, height: 28 }),
+        h("span", { text: mood(entry.mood).label }))
+    : h("span", { class: "slot__toggle-status", "aria-hidden": "true" });
+  const toggleBtn = h("button", {
+    class: "slot__toggle", type: "button", id: `slot-${slot.key}-toggle`,
+    "aria-expanded": open ? "true" : "false", "aria-controls": bodyId, onclick: () => toggle(slot.key),
+  },
+    doneIcon(slot.key, Boolean(entry)),
+    h("span", { class: "slot__toggle-label", text: slot.label }),
+    entry ? h("span", { class: "slot__done", text: "Done" }) : null,
     isNow ? h("span", { class: "slot__now", text: "Now" }) : null,
+    entry?.is_public && !editing
+      ? h("span", { class: "slot__public", title: "Shared with the busy bees" }, "Public",
+          h("span", { class: "visually-hidden", text: ": shared anonymously" }))
+      : null,
+    status,
+    svgIcon('<path d="M6 9l6 6 6-6"/>', "slot__toggle-chevron"),
   );
-  card.append(head, editing ? renderForm(slot, entry) : renderSaved(slot, entry));
+  const head = h("h2", { class: "slot__head", id: headingId }, toggleBtn);
+  const body = h("div", { class: "slot__body", id: bodyId, hidden: !open },
+    editing ? renderForm(slot, entry) : renderSaved(slot, entry));
+  card.append(head, body);
   return card;
 }
 
@@ -197,8 +270,46 @@ function renderForm(slot, entry) {
     }, "Remove") : null,
   );
 
-  form.append(faces, noteField, renderTags(slot, entry, draft), actions);
+  form.append(faces, noteField, renderTags(slot, entry, draft), renderSharing(slot, draft), actions);
   return form;
+}
+
+// With AI summaries turned on (Settings), notes are also read for the user's own summary when they ask for one.
+const privateLine = () => (state.aiNotes
+  ? "Private stays only yours, though your notes are also used for your AI summary when you ask for one."
+  : "Private stays only yours.");
+
+// Private / public: a two-option radio group, so arrow keys switch between them.
+function renderSharing(slot, draft) {
+  const hintId = `share-${slot.key}-hint`;
+  const option = (value, title) => {
+    const id = `share-${slot.key}-${value ? "public" : "private"}`;
+    return h("label", { class: "share-option", for: id },
+      h("input", {
+        type: "radio", id, name: `share-${slot.key}`, class: "share-option__input",
+        value: value ? "public" : "private", checked: draft.isPublic === value,
+        onchange: () => { draft.isPublic = value; draft.shareChosen = true; },
+      }),
+      h("span", { class: "share-option__title", text: title }),
+    );
+  };
+  const hint = state.hasArea
+    ? h("p", { class: "field__hint share__hint", id: hintId,
+        text: "Public: your face and note appear anonymously on the What's buzzing map near your area "
+          + `(city or state, never your exact spot) and count toward Community trends. ${privateLine()}` })
+    : h("p", { class: "field__hint share__hint", id: hintId },
+        "Public check-ins only count toward global Community trends, and won't appear on the What's buzzing map "
+          + "until you ",
+        h("a", { href: "/settings#area-heading", text: "set your area in Settings" }),
+        `. ${privateLine()}`);
+  return h("fieldset", { class: "share", "aria-describedby": hintId },
+    h("legend", { class: "share__legend", text: "Who sees this?" }),
+    h("div", { class: "share__options" },
+      option(false, "Private, just me"),
+      option(true, "Share with the busy bees"),
+    ),
+    hint,
+  );
 }
 
 function renderTags(slot, entry, draft) {
@@ -278,7 +389,7 @@ function renderAddTag(slot, draft) {
 // Redraw one card and put focus somewhere sensible.
 function rerender(slotKey, focusSelector) {
   const slot = SLOTS.find((s) => s.key === slotKey);
-  const isNow = state.date === state.today && slotKey === currentSlot();
+  const isNow = state.date === activeDay() && slotKey === currentSlot();
   $(`slot-${slotKey}`).replaceWith(renderCard(slot, isNow));
   if (focusSelector) document.querySelector(focusSelector)?.focus();
 }
@@ -305,13 +416,23 @@ async function save(slot, form) {
   try {
     const { entry } = await api.post("/entries", {
       date: state.date, slot: slot.key, mood: draft.mood, note: draft.note, tag_ids: [...draft.tagIds],
+      is_public: draft.isPublic,
     });
     state.entries[slot.key] = entry;
+    state.lastPublic = entry.is_public;
     delete state.editing[slot.key];
     delete state.drafts[slot.key];
     delete state.addingTag[slot.key];
-    announce(`${slot.label} saved.`);
+    announce(`${slot.label} saved${entry.is_public ? ", shared with the busy bees" : ", private"}.`);
     rerender(slot.key, `#slot-${slot.key} .slot__edit`);
+    // Other new check-ins on the page follow the latest choice, unless one was already picked there.
+    for (const s of SLOTS) {
+      const other = state.drafts[s.key];
+      if (s.key !== slot.key && !state.entries[s.key] && other && !other.shareChosen && other.isPublic !== entry.is_public) {
+        other.isPublic = entry.is_public;
+        rerender(s.key);
+      }
+    }
   } catch (e) {
     showError(e.message);
     button.removeAttribute("aria-busy");
@@ -349,28 +470,49 @@ async function load(date) {
     const first = await api.get(`/entries?from=${date}&to=${date}`);
     state.today = first.today;
     state.earliest = first.earliest;
+    state.lastPublic = first.last_is_public === true;
     // Keep the date within what can be logged.
     let target = date;
     if (target > state.today) target = state.today;
     if (target < state.earliest) target = state.earliest;
+    // No date asked for, between midnight and 3:59am: the check-in happening now is last night's.
+    if (date === LATEST && lateNight()) target = addDays(state.today, -1);
     const data = target === date ? first : await api.get(`/entries?from=${target}&to=${target}`);
     state.date = target;
     state.entries = Object.fromEntries(data.entries.map((e) => [e.slot, e]));
     state.drafts = {};
     state.editing = {};
     state.addingTag = {};
+    state.open = {};
+    if (arrivedFor) {  // arriving from the dashboard: open the one asked for, instead of the clock's one
+      for (const s of SLOTS) state.open[s.key] = s.key === arrivedFor;
+    }
     render();
   } catch (e) {
     showError(e.message);
   }
 }
 
+const LATEST = "9999-12-31";  // "no date asked for": the server answers with today
+
+// Arriving from the dashboard with #slot-morning (etc.) opens that card, for this visit only: the link is taken
+// out of the address at once, so reloading the page (or coming back to it later) opens the clock's card again.
+let arrivedFor = /^#slot-(morning|afternoon|night)$/.exec(location.hash)?.[1] ?? null;
+if (arrivedFor) history.replaceState(history.state, "", location.pathname + location.search);
+
 function requestedDate() {
   const d = new URLSearchParams(location.search).get("date");
   return d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null;
 }
 
-await session;
+const user = await session;
+state.hasArea = Boolean(user?.location);
+state.aiNotes = user?.ai_summary_opt_in === true;
+accountZone = user?.timezone || null;
+offerDeviceZone(user, (zone) => {
+  accountZone = zone;
+  load(requestedDate() || LATEST);
+});
 const tagData = await api.get("/tags").catch((e) => { showError(e.message); return { tags: [], categories: [] }; });
 state.tags = tagData.tags;
 state.categories = tagData.categories;
@@ -382,4 +524,27 @@ $("day-today").addEventListener("click", (e) => { e.preventDefault(); go(state.t
 window.addEventListener("popstate", () => load(requestedDate() || state.today));
 
 // Without a date in the address, "today" comes from the server (the user's own time zone).
-await load(requestedDate() || "9999-12-31");
+await load(requestedDate() || LATEST);
+
+// Arriving from the dashboard with #slot-morning (etc.): the cards are drawn by script, so the browser
+// couldn't jump there itself. Scroll to that check-in and put the keyboard on its header button, not on a face:
+// a focused face looks picked, and an arrow key or space would really pick it.
+const target = arrivedFor && document.getElementById(`slot-${arrivedFor}`);
+arrivedFor = null;  // used up: changing the day later opens by the clock
+if (target) {
+  target.scrollIntoView({ block: "start" });
+  target.querySelector(".slot__toggle")?.focus({ preventScroll: true });
+}
+
+// Follow the clock: when morning turns to afternoon (and so on) while the page is open, open the new part of
+// the day and fold the rest, unless the user is in the middle of filling one in.
+setInterval(() => {
+  if (currentSlot() === state.shownSlot) return;
+  const busy = SLOTS.some((s) => state.drafts[s.key] && (state.drafts[s.key].mood || state.drafts[s.key].note)
+    || state.editing[s.key]);
+  if (busy) return;
+  state.open = {};
+  // At 4am last night's page gives way to the new day (only when no date was asked for).
+  if (!requestedDate() && state.date !== activeDay()) { load(LATEST); return; }
+  render();
+}, 60 * 1000);

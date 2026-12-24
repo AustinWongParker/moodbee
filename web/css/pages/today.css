@@ -11,13 +11,63 @@
 @media (min-width: 60rem) { .slots { grid-template-columns: repeat(3, 1fr); } }
 .slot.card + .slot.card { margin-top: 0; }
 .slot { position: relative; }
-.slot__head { display: flex; align-items: center; gap: .5rem; margin-bottom: .5rem; }
-.slot__head h2 { margin: 0; }
+/* Card header: one button (icon, name, status, arrow) that opens or folds the card */
+.slot__head { margin: 0 0 .75rem; font-size: inherit; }
+.slot--folded .slot__head { margin-bottom: 0; }
+.slot__toggle {
+  display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 2.75rem; padding: .35rem .5rem .35rem .35rem;
+  font: inherit; text-align: left; cursor: pointer; color: var(--charcoal-900);
+  background: none; border: 0; border-radius: var(--radius-sm);
+}
+.slot__toggle:hover { background: rgb(244 196 48 / 14%); }
+.slot__toggle:focus-visible { box-shadow: var(--focus); }
+.slot__toggle-icon {
+  flex: none; width: 2.5rem; height: 2.5rem; border-radius: 50%; display: grid; place-items: center;
+  background: #fff7dc; border: 2px solid var(--honey-400); color: #b07d00;
+}
+.slot__toggle-icon svg { width: 1.4rem; height: 1.4rem; }
+.slot--now .slot__toggle-icon { background: var(--honey-500); border-color: var(--charcoal-900); color: var(--charcoal-900); }
+
+/* Done: the icon fills with honey, glows, and gets a green tick; a "Done" pill sits by the name */
+.slot__toggle-icon { position: relative; }
+.slot__toggle-icon--done,
+.slot--now .slot__toggle-icon--done {
+  background: var(--honey-500); border-color: var(--amber-600); color: var(--charcoal-900);
+  box-shadow: 0 0 0 4px rgb(244 196 48 / 35%), 0 0 14px 4px rgb(244 196 48 / 55%);
+  animation: slot-glow 2.6s ease-in-out infinite;
+}
+.slot__tick {
+  position: absolute; right: -6px; bottom: -6px; width: 1.25rem; height: 1.25rem; border-radius: 50%;
+  display: grid; place-items: center; background: var(--success); color: #fff; border: 2px solid var(--surface);
+}
+.slot__tick svg { width: .8rem; height: .8rem; stroke-width: 3.5; }
+.slot__done {
+  padding: .1rem .55rem; border-radius: 999px; font-size: .78rem; font-weight: 800;
+  background: #e3f3d8; color: var(--success); border: 1.5px solid #9fd07f;
+}
+.slot--saved { border-left: 6px solid var(--honey-500); }
+@keyframes slot-glow {
+  50% { box-shadow: 0 0 0 5px rgb(244 196 48 / 25%), 0 0 22px 7px rgb(244 196 48 / 45%); }
+}
+@media (prefers-reduced-motion: reduce) { .slot__toggle-icon--done { animation: none; } }
+.slot__toggle-label { font-size: 1.35rem; font-weight: 800; }
+.slot__toggle-status {
+  margin-left: auto; display: inline-flex; align-items: center; gap: .35rem;
+  font-size: .9rem; font-weight: 600; color: var(--muted); white-space: nowrap;
+}
+.slot__toggle-face { width: 28px; height: 28px; }
+.slot__toggle-chevron { flex: none; display: grid; place-items: center; color: var(--muted); transition: transform .15s; }
+.slot__toggle-chevron svg { width: 1.25rem; height: 1.25rem; }
+.slot__toggle[aria-expanded="true"] .slot__toggle-chevron { transform: rotate(180deg); }
+/* Open, the body already shows the face: keep the header short */
+.slot__toggle[aria-expanded="true"] .slot__toggle-status { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .slot__toggle-chevron { transition: none; } }
+@media (max-width: 24rem) { .slot__toggle-label { font-size: 1.15rem; } .slot__toggle-status span { display: none; } }
 
 /* The part of the day it is now */
 .slot--now { border: 3px solid var(--honey-500); background: linear-gradient(var(--honey-100), var(--surface) 7rem); }
 .slot__now {
-  margin-left: auto; padding: .1rem .6rem; border-radius: 999px;
+  padding: .1rem .6rem; border-radius: 999px;
   background: var(--charcoal-900); color: var(--honey-500); font-size: .8rem; font-weight: 800;
 }
 
@@ -68,6 +118,32 @@
 .new-tag .field { margin-bottom: .5rem; }
 .new-tag .input { min-height: 2.4rem; padding: .35rem .6rem; }
 
+/* Private / public choice */
+.share { border: 0; margin: 0 0 1rem; padding: 0; min-width: 0; }
+.share__legend { font-weight: 700; padding: 0; margin-bottom: .35rem; }
+.share__options {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px;
+  border: 1.5px solid var(--line); border-radius: 999px; background: var(--surface);
+}
+.share-option {
+  display: flex; align-items: center; justify-content: center; text-align: center; cursor: pointer;
+  min-height: 2.5rem; padding: .25rem .6rem; border-radius: 999px; font-size: .88rem; font-weight: 600;
+  line-height: 1.2; user-select: none;
+}
+.share-option:hover { background: var(--honey-100); }
+.share-option__input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.share-option:has(input:checked) { background: var(--honey-500); color: var(--charcoal-900); font-weight: 800; }
+.share-option:has(input:focus-visible) { box-shadow: var(--focus); }
+.share-option:has(input[value="public"]:checked) .share-option__title::before { content: "🐝 "; }
+.share__hint { margin: .4rem 0 0; font-size: .85rem; }
+
+/* "Public" marker on a saved check-in */
+.slot__public {
+  padding: .1rem .55rem; border-radius: 999px; font-size: .75rem; font-weight: 800;
+  background: var(--honey-100); border: 1.5px solid var(--amber-600); color: var(--charcoal-900);
+}
+.slot__public::before { content: "🐝 "; }
+
 .slot__actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .slot__remove { margin-left: auto; color: var(--danger); }
 
@@ -88,4 +164,5 @@
   .day-picker__input { min-height: 2.75rem; }
   .day-picker .btn { min-width: 2.75rem; }
   .day-picker__today { display: inline-flex; align-items: center; min-height: 2.75rem; }
+  .share-option { min-height: 2.75rem; }
 }

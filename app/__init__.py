@@ -5,7 +5,7 @@ from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from . import api, config, pages, pwa, security
+from . import api, auth, config, pages, pwa, security
 from .banner import banner_text
 from .extensions import limiter, migrate
 from .models import db
@@ -44,8 +44,10 @@ def create_app(overrides: dict | None = None) -> Flask:
     migrate.init_app(app, db, directory=str(config.ROOT / "app" / "migrations"), render_as_batch=True)
     limiter.init_app(app)
 
+    app.before_request(security.check_host)
     app.before_request(security.check_request)
     app.after_request(security.add_headers)
+    app.after_request(auth.refresh_session_cookie)
     api.register(app)
     app.register_blueprint(pwa.bp)
     app.register_blueprint(pages.bp)

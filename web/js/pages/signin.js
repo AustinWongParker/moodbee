@@ -14,14 +14,14 @@ const status = document.getElementById("status");
 // (tabs or newlines inside "//", backslashes, "/\t/evil.example") can't lead to another site.
 function nextUrl() {
   const next = new URLSearchParams(location.search).get("next") || "";
-  if (!next.startsWith("/")) return "/today";
+  if (!next.startsWith("/")) return "/dashboard";
   try {
     const url = new URL(next, location.origin);
     if (url.origin === location.origin) return url.pathname + url.search + url.hash;
   } catch {
     /* not a URL */
   }
-  return "/today";
+  return "/dashboard";
 }
 
 function setBusy(form, busy) {
@@ -38,8 +38,44 @@ function showError(box, input, message) {
 
 let email = "";
 
+// Cloudflare Turnstile "I'm human" check, only when /api/meta gives a site key. Each token works once.
+const humanCheck = document.getElementById("human-check");
+let turnstileWidget = null;
+let turnstileToken = "";
+
+function startHumanCheck(siteKey) {
+  window.onMoodbeeTurnstile = () => {
+    turnstileWidget = window.turnstile.render(humanCheck, {
+      sitekey: siteKey,
+      action: "sign-in",
+      callback: (token) => { turnstileToken = token; },
+      "expired-callback": () => { turnstileToken = ""; },
+      "error-callback": () => { turnstileToken = ""; },
+    });
+  };
+  const script = document.createElement("script");
+  script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onMoodbeeTurnstile";
+  script.async = true;
+  document.head.append(script);
+  humanCheck.hidden = false;
+}
+
+function resetHumanCheck() {
+  turnstileToken = "";
+  if (turnstileWidget !== null) window.turnstile.reset(turnstileWidget);
+}
+
 async function sendCode() {
-  await api.post("/auth/start", { email });
+  if (turnstileWidget === null && !humanCheck.hidden) {
+    throw new Error("The \u201cI'm human\u201d check is still loading. Try again in a moment.");
+  }
+  const body = { email };
+  if (!humanCheck.hidden) body.turnstile = turnstileToken;
+  try {
+    await api.post("/auth/start", body);
+  } finally {
+    if (!humanCheck.hidden) resetHumanCheck();
+  }
 }
 
 emailForm.addEventListener("submit", async (event) => {
@@ -87,6 +123,15 @@ codeForm.addEventListener("submit", async (event) => {
 });
 
 document.getElementById("resend").addEventListener("click", async () => {
+  if (!humanCheck.hidden) {
+    // The check lives on the email step: go back there, ready to send again.
+    codeForm.hidden = true;
+    emailForm.hidden = false;
+    emailInput.value = email;
+    status.textContent = "Confirm you're human, then send a new code.";
+    emailForm.querySelector('button[type="submit"]').focus();
+    return;
+  }
   try {
     await sendCode();
     showError(codeError, codeInput, "");
@@ -110,9 +155,30 @@ session.then((user) => {
   if (user) location.replace(nextUrl());
 });
 
+// UAT on this computer: offer to skip the code (the server answers 404 everywhere else).
+const uatBox = document.getElementById("uat-shortcut");
+api.get("/uat/sign-in").then((info) => {
+  uatBox.innerHTML = `<p><strong>Testing on this computer?</strong> Skip the code and sign in as
+    <code></code>, or as the email typed above. Only on UAT, never on the live site.</p>
+    <button class="btn btn--block btn--ghost" type="button">Skip sign-in (UAT only)</button>`;
+  uatBox.querySelector("code").textContent = info.email;
+  uatBox.querySelector("button").addEventListener("click", skipSignIn);
+  uatBox.hidden = false;
+}).catch(() => {});
+async function skipSignIn() {
+  emailError.textContent = "";
+  try {
+    await api.post("/uat/sign-in", emailInput.value.trim() ? { email: emailInput.value.trim() } : {});
+    location.replace(nextUrl());
+  } catch (err) {
+    emailError.textContent = err.message || "Couldn't skip sign-in.";
+  }
+}
+
 // Outside production there's no real email: tell testers where the code is.
 api.get("/meta").then((meta) => {
   if (meta.dev_mail) document.getElementById("dev-hint").hidden = false;
+  if (meta.turnstile_site_key) startHumanCheck(meta.turnstile_site_key);
 }).catch(() => {});
 
 emailInput.focus();
