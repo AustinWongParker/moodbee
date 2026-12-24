@@ -8,7 +8,8 @@
 .day-picker__today[hidden] { display: none; }
 
 .slots { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: 1rem; align-items: start; }
-@media (min-width: 60rem) { .slots { grid-template-columns: repeat(3, 1fr); } }
+/* minmax(0, 1fr): three equal columns that never grow past the page, whatever is inside them */
+@media (min-width: 60rem) { .slots { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .slot.card + .slot.card { margin-top: 0; }
 .slot { position: relative; }
 /* Card header: one button (icon, name, status, arrow) that opens or folds the card */
@@ -52,8 +53,8 @@
 @media (prefers-reduced-motion: reduce) { .slot__toggle-icon--done { animation: none; } }
 .slot__toggle-label { font-size: 1.35rem; font-weight: 800; }
 .slot__toggle-status {
-  margin-left: auto; display: inline-flex; align-items: center; gap: .35rem;
-  font-size: .9rem; font-weight: 600; color: var(--muted); white-space: nowrap;
+  margin-left: auto; display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center;
+  gap: .1rem .35rem; min-width: 0; font-size: .9rem; font-weight: 600; color: var(--muted);
 }
 .slot__toggle-face { width: 28px; height: 28px; }
 .slot__toggle-chevron { flex: none; display: grid; place-items: center; color: var(--muted); transition: transform .15s; }
@@ -134,7 +135,6 @@
 .share-option__input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 .share-option:has(input:checked) { background: var(--honey-500); color: var(--charcoal-900); font-weight: 800; }
 .share-option:has(input:focus-visible) { box-shadow: var(--focus); }
-.share-option:has(input[value="public"]:checked) .share-option__title::before { content: "🐝 "; }
 .share__hint { margin: .4rem 0 0; font-size: .85rem; }
 
 /* "Public" marker on a saved check-in */

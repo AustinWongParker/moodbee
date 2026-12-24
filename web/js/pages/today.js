@@ -309,7 +309,7 @@ function renderSharing(slot, draft) {
     h("legend", { class: "share__legend", text: "Who sees this?" }),
     h("div", { class: "share__options" },
       option(false, "Private, just me", "\u{1F512}"),
-      option(true, "Share with the busy bees"),
+      option(true, "Share with the busy bees", "\u{1F41D}"),
     ),
     hint,
   );
