@@ -231,3 +231,7 @@
 .buzz-label--park, .buzz-label--water { justify-content: center; font-style: italic; font-weight: 600; }
 .buzz-label--park { color: #3f6626; }
 .buzz-label--water { color: #2f5f86; }
+
+/* Community trends, under the map (js/pages/community.js) */
+.buzz-community { margin-top: 2rem; padding-top: 1.5rem; border-top: 2px solid var(--line); }
+.buzz-community .com-head h2 { margin: 0 0 .25rem; }

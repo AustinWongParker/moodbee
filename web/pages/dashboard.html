@@ -30,7 +30,7 @@
         <p class="dash-hello__status" id="today-status">Checking your hive…</p>
       </div>
       <ol class="dash-slots" id="today-slots" aria-label="Today's check-ins"></ol>
-      <a class="btn btn--honey dash-hello__cta" id="checkin-btn" href="/today">Check in</a>
+      <a class="btn btn--honey dash-hello__cta" id="checkin-btn" href="/today">Track Mood</a>
     </section>
 
     <div class="alert alert--error" id="dash-error" role="alert"></div>
@@ -43,15 +43,18 @@
     </section>
 
     <div id="dash-content" hidden>
-      <div class="dash-changes" id="dash-changes"></div>
-      <p class="dash-explain">The % is the change in your average mood score, where 1 is mad and 5 is great.
-        A day's score is the average of its check-ins.</p>
+      <section class="dash-module dash-changes-module" data-module="changes" aria-labelledby="changes-heading">
+        <h2 class="dash-module__heading" id="changes-heading">Mood changes</h2>
+        <div class="dash-changes" id="dash-changes"></div>
+        <p class="dash-explain">The % is the change in your average mood score, where 1 is mad and 5 is great.
+          A day's score is the average of its check-ins.</p>
+      </section>
 
-      <section class="card dash-card" aria-labelledby="trend-heading">
+      <section class="card dash-card" data-module="trend" aria-labelledby="trend-heading">
         <div class="dash-card__head">
           <div>
             <h2 id="trend-heading">Your mood lately</h2>
-            <p class="dash-sub">Each day's average, and the average of the last 7 days.</p>
+            <p class="dash-sub">Your average mood each day.</p>
           </div>
           <fieldset class="dash-range">
             <legend class="visually-hidden">Time range</legend>
@@ -60,23 +63,32 @@
             <label><input type="radio" name="range" value="90"><span>90 days</span></label>
           </fieldset>
         </div>
-        <div class="dash-legend" id="trend-legend"></div>
         <div class="chart" id="trend-chart"></div>
+      </section>
+      <section class="card dash-card" data-module="mood-weather" aria-labelledby="mood-weather-heading" id="mood-weather-card">
+        <h2 id="mood-weather-heading">Your mood and the weather</h2>
         <div id="weather-strip"></div>
       </section>
     </div>
 
     <div class="dash-grid">
-      <section class="card dash-card" aria-labelledby="weather-heading">
+      <section class="card dash-card" data-module="weather" aria-labelledby="weather-heading">
         <h2 id="weather-heading">Weather today</h2>
         <div id="weather-today"></div>
       </section>
-      <section class="card dash-card" aria-labelledby="stats-heading" id="stats-card" hidden>
+      <section class="card dash-card dash-history" data-module="history" aria-labelledby="history-heading" id="history-card" hidden>
+        <h2 id="history-heading">History Fun Fact</h2>
+        <ul class="dash-facts" id="history-facts"></ul>
+        <p class="dash-basis" id="history-source"></p>
+      </section>
+      <section class="card dash-card" data-module="stats" aria-labelledby="stats-heading" id="stats-card" hidden>
         <h2 id="stats-heading">A few numbers</h2>
         <ul class="dash-stats" id="dash-stats"></ul>
         <p class="dash-more"><a href="/insights">See more in Insights</a></p>
       </section>
     </div>
+
+    <div class="dash-hidden" id="dash-hidden" hidden></div>
 
     <p class="visually-hidden" id="status" role="status" aria-live="polite"></p>
   </main>

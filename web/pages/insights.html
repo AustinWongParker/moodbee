@@ -29,12 +29,43 @@
         <p class="page__intro">What seems to go with your good and harder days: time of day, the weather, what
           you did and what you wrote.</p>
       </div>
-      <fieldset class="ins-range">
-        <legend class="visually-hidden">Time range</legend>
-        <label><input type="radio" name="range" value="30" checked><span>30 days</span></label>
-        <label><input type="radio" name="range" value="90"><span>90 days</span></label>
-        <label><input type="radio" name="range" value="365"><span>1 year</span></label>
-      </fieldset>
+      <div class="ins-controls">
+        <details class="ins-scoring">
+          <summary class="ins-scoring__button">How scoring works</summary>
+          <div class="ins-scoring__panel">
+            <p>Each check-in is a face, scored from 1 to 5:</p>
+            <ul class="ins-scoring__scale" aria-label="Check-in scores">
+              <li><img src="/img/mad1.png" alt="" width="28" height="28"> 1 mad</li>
+              <li><img src="/img/upset2.png" alt="" width="28" height="28"> 2 upset</li>
+              <li><img src="/img/neutral3.png" alt="" width="28" height="28"> 3 neutral</li>
+              <li><img src="/img/happy4.png" alt="" width="28" height="28"> 4 happy</li>
+              <li><img src="/img/great5.png" alt="" width="28" height="28"> 5 great</li>
+            </ul>
+            <p>A number like 3.6 is an average of those scores, for a day, a weekday or a time of day. The decimal
+              shows which way it leans: 3.6 means more happy check-ins than neutral ones.</p>
+            <p>Each average gets one of three faces, so you can read it at a glance:</p>
+            <ul class="ins-scoring__bands" aria-label="Faces for averages">
+              <li><img src="/img/happy4.png" alt="" width="28" height="28"> <strong>3.1 to 5.0</strong> happy</li>
+              <li><img src="/img/neutral3.png" alt="" width="28" height="28"> <strong>2.5 to 3.0</strong> neutral</li>
+              <li><img src="/img/upset2.png" alt="" width="28" height="28"> <strong>under 2.5</strong> upset</li>
+            </ul>
+            <p>Over only a few days, small differences are often chance, so a gap under 0.15 counts as no real
+              difference.</p>
+          </div>
+        </details>
+        <fieldset class="ins-range">
+          <legend class="visually-hidden">Time range</legend>
+          <label><input type="radio" name="range" value="30" checked><span>30 days</span></label>
+          <label><input type="radio" name="range" value="60"><span>60 days</span></label>
+          <label><input type="radio" name="range" value="90"><span>90 days</span></label>
+          <label><input type="radio" name="range" value="custom"><span>Custom</span></label>
+        </fieldset>
+      </div>
+      <form class="ins-custom" id="ins-custom" hidden>
+        <label>From <input type="date" id="custom-start" required></label>
+        <label><span>To <span class="ins-custom__today" id="custom-end-today" hidden>(today)</span></span> <input type="date" id="custom-end" required></label>
+        <button class="btn btn--small" type="submit">Show</button>
+      </form>
     </div>
 
     <div class="alert alert--error" id="ins-error" role="alert"></div>
@@ -53,7 +84,7 @@
 
       <section class="card ins-card" aria-labelledby="trend-heading">
         <h2 id="trend-heading">Mood over time</h2>
-        <p class="ins-sub">Each day's average, and each time of day.</p>
+        <p class="ins-sub">Your average mood each day, from 1 (mad) to 5 (great). Tick a time of day to add its line.</p>
         <div class="ins-legend" id="trend-legend"></div>
         <div class="chart" id="trend-chart"></div>
         <details class="ins-table">
@@ -64,12 +95,12 @@
 
       <div class="ins-grid">
         <section class="card ins-card" aria-labelledby="slot-heading">
-          <h2 id="slot-heading">By time of day</h2>
+          <h2 id="slot-heading">By: time of day</h2>
           <p class="ins-sub">Average mood, from 1 (mad) to 5 (great).</p>
           <div id="slot-chart"></div>
         </section>
         <section class="card ins-card" aria-labelledby="weekday-heading">
-          <h2 id="weekday-heading">By weekday</h2>
+          <h2 id="weekday-heading">By: weekday</h2>
           <p class="ins-sub">Average mood, from 1 (mad) to 5 (great).</p>
           <div id="weekday-chart"></div>
         </section>
@@ -82,7 +113,7 @@
 
       <section class="card ins-card" aria-labelledby="tags-heading">
         <h2 id="tags-heading">What you did</h2>
-        <p class="ins-sub">Average mood on days with each tag, compared with days without it.</p>
+        <p class="ins-sub">How you usually felt on days with each tag, compared with days without it.</p>
         <div id="tags-body"></div>
       </section>
 

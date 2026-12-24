@@ -3,6 +3,7 @@
 // /calendar shows this month; /calendar?month=YYYY-MM shows another.
 import { api } from "../api.js";
 import { session } from "../layout.js";
+import "../title-bee.js";
 
 const SLOTS = [
   { key: "morning", label: "Morning" },

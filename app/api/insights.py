@@ -1,6 +1,7 @@
 """Insights: how mood relates to time of day, weekday, weather, tags and the words in notes.
 
-GET  /api/insights?days=30|90|365   everything the Insights page draws (fetches missing weather first)
+GET  /api/insights?days=30|60|90    everything the Insights page draws (fetches missing weather first)
+GET  /api/insights?start=YYYY-MM-DD&end=YYYY-MM-DD   the same for a custom range (at most MAX_CUSTOM_DAYS days)
 GET  /api/insights/places?q=...     place search for Settings (Open-Meteo geocoding, proxied: CSP stays 'self')
 POST /api/insights/weather/reset    forget cached weather, after the user changes their area
 GET  /api/insights/summary          AI summary status and the latest summary
@@ -11,7 +12,7 @@ Patterns are only claimed with at least MIN_DAYS days of data, and every claim s
 import math
 import re
 from collections import Counter, defaultdict
-from datetime import timedelta
+from datetime import date, timedelta
 
 from flask import Blueprint, jsonify, request
 from sqlalchemy.orm import selectinload
@@ -30,7 +31,8 @@ def _user_key():
     return f"user:{user.id}" if user else request.remote_addr or "anon"
 
 
-RANGES = (30, 90, 365)
+RANGES = (30, 60, 90)
+MAX_CUSTOM_DAYS = 366   # a custom range: at most about a year, as weather may be fetched for each day
 MIN_DAYS = 10          # fewest days before we describe a pattern
 MIN_GROUP_DAYS = 3     # fewest days on each side of a comparison (with/without a tag, sunny/other)
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
@@ -180,9 +182,8 @@ def keywords(entries, limit=8) -> dict:
 
 # --- Building the page's data -------------------------------------------------------------------
 
-def build_insights(user: User, days: int, entries, weather_rows) -> dict:
-    end = weather.local_today(user)
-    start = end - timedelta(days=days - 1)
+def build_insights(user: User, start, end, entries, weather_rows, custom=False) -> dict:
+    days = (end - start).days + 1
 
     by_day = defaultdict(dict)
     day_tags = defaultdict(set)
@@ -251,7 +252,7 @@ def build_insights(user: User, days: int, entries, weather_rows) -> dict:
             tag_groups.append({"category": category, "label": label, "tags": items})
 
     return {
-        "range": {"days": days, "start": start.isoformat(), "end": end.isoformat()},
+        "range": {"days": days, "start": start.isoformat(), "end": end.isoformat(), "custom": custom},
         "min_days": MIN_DAYS,
         "totals": {"entries": len(entries), "days": len(day_moods), "average": r1(mean(day_moods.values()), 2),
                    "notes": sum(1 for e in entries if e.note)},
@@ -269,14 +270,29 @@ def build_insights(user: User, days: int, entries, weather_rows) -> dict:
 @limiter.limit("30 per minute; 500 per day", key_func=_user_key)  # each call may fetch weather from Open-Meteo
 def insights():
     user = current_user()
-    try:
-        days = int(request.args.get("days", 30))
-    except ValueError:
-        days = 0
-    if days not in RANGES:
-        return jsonify(error="days must be 30, 90 or 365."), 400
-    end = weather.local_today(user)
-    start = end - timedelta(days=days - 1)
+    today = weather.local_today(user)
+    custom = "start" in request.args or "end" in request.args
+    if custom:
+        try:
+            start = date.fromisoformat(request.args.get("start", ""))
+            end = date.fromisoformat(request.args.get("end", ""))
+        except ValueError:
+            return jsonify(error="Pick a start and an end date."), 400
+        if start > end:
+            return jsonify(error="The start date must be on or before the end date."), 400
+        if end > today:
+            return jsonify(error="The end date can't be after today."), 400
+        if (end - start).days + 1 > MAX_CUSTOM_DAYS:
+            return jsonify(error="A custom range can be at most a year long."), 400
+    else:
+        try:
+            days = int(request.args.get("days", 30))
+        except ValueError:
+            days = 0
+        if days not in RANGES:
+            return jsonify(error="days must be 30, 60 or 90."), 400
+        end = today
+        start = end - timedelta(days=days - 1)
     entries = db.session.execute(
         db.select(MoodEntry).options(selectinload(MoodEntry.tags))
         .where(MoodEntry.user_id == user.id, MoodEntry.date >= start, MoodEntry.date <= end)
@@ -288,8 +304,9 @@ def insights():
         db.select(DailyWeather).where(DailyWeather.user_id == user.id,
                                       DailyWeather.date >= start, DailyWeather.date <= end)
     ).scalars().all()
-    data = build_insights(user, days, entries, weather_rows)
+    data = build_insights(user, start, end, entries, weather_rows, custom)
     data["weather"]["fetch_ok"] = weather_status["ok"]
+    data["range"]["today"] = today.isoformat()  # the user's today, for the custom range's "to today"
     return jsonify(data)
 
 

@@ -54,54 +54,144 @@ async function setArea(location, label) {
   await saveMe({ location });
   // The cached weather belonged to the old area: forget it so the new area's weather loads.
   if (had) await api.post("/insights/weather/reset").catch(() => {});
-  areaResults.hidden = true;
-  areaResults.textContent = "";
+  closeResults();
   showArea();
   say(label);
 }
 
-areaForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
+// Places are suggested as you type: after a short pause (300 ms), from 2 letters on. Each answer is kept for the
+// visit, so going back over the same letters asks again for nothing, and an answer to older letters is dropped.
+// Search (or Enter) asks straight away. The search allows 30 a minute and 300 a day per account; after a
+// "too many" answer, typing stops asking for a minute.
+const SUGGEST_DELAY = 300;
+const MIN_LETTERS = 2;
+const placeCache = new Map();
+let suggestTimer = null;
+let latestAsk = 0;
+let pausedUntil = 0;
+
+function placeButtons() {
+  return [...areaResults.querySelectorAll(".settings-place")];
+}
+
+function closeResults() {
+  areaResults.hidden = true;
+  areaResults.textContent = "";
+  areaQuery.setAttribute("aria-expanded", "false");
+}
+
+function showPlaces(places) {
+  areaResults.textContent = "";
+  if (!places.length) {
+    const li = document.createElement("li");
+    li.className = "settings-places__empty";
+    li.textContent = "No places found. Try a nearby larger town.";
+    areaResults.append(li);
+  }
+  for (const place of places) {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "settings-place";
+    b.textContent = place.name;
+    b.addEventListener("click", () =>
+      // Sent back exactly as the search gave it, with its signature: the server only saves a name it handed out.
+      setArea({ latitude: place.latitude, longitude: place.longitude, place_name: place.name,
+        region: place.region, country_code: place.country_code, country_name: place.country_name,
+        signature: place.signature },
+        `Area set to ${place.name}.`).then(() => { areaQuery.value = ""; }).catch(fail));
+    li.append(b);
+    areaResults.append(li);
+  }
+  areaResults.hidden = false;
+  areaQuery.setAttribute("aria-expanded", "true");
+  say(places.length ? `${places.length} places found. Press the down arrow to choose one.` : "No places found.");
+}
+
+async function searchPlaces(q, { typing = false } = {}) {
+  const key = q.toLowerCase();
+  const ask = ++latestAsk;
+  if (placeCache.has(key)) {
+    showPlaces(placeCache.get(key));
+    return;
+  }
+  if (typing && Date.now() < pausedUntil) return;
+  const button = document.getElementById("area-search");
+  button.setAttribute("aria-busy", "true");
+  try {
+    const { places } = await api.get(`/insights/places?q=${encodeURIComponent(q)}`);
+    placeCache.set(key, places);
+    if (ask === latestAsk) showPlaces(places);  // newer letters were typed meanwhile: their answer wins
+  } catch (err) {
+    if (err.status === 429) {
+      pausedUntil = Date.now() + 60_000;
+      if (typing) {
+        say("Lots of searches just now. Wait a minute, or press Search.");
+        return;
+      }
+    }
+    if (ask === latestAsk) fail(err);
+  } finally {
+    if (ask === latestAsk) button.removeAttribute("aria-busy");
+  }
+}
+
+areaQuery.setAttribute("aria-controls", "area-results");
+areaQuery.setAttribute("aria-expanded", "false");
+
+areaQuery.addEventListener("input", () => {
+  clearTimeout(suggestTimer);
+  areaQuery.removeAttribute("aria-invalid");
   const q = areaQuery.value.trim();
-  if (q.length < 2) {
+  if (q.length < MIN_LETTERS) {
+    latestAsk++;  // any answer still on its way is for letters that are gone
+    closeResults();
+    return;
+  }
+  suggestTimer = setTimeout(() => searchPlaces(q, { typing: true }), SUGGEST_DELAY);
+});
+
+// Down arrow from the box goes to the first place; up and down move between places; Escape goes back to the box.
+areaQuery.addEventListener("keydown", (event) => {
+  if (event.key === "ArrowDown" && !areaResults.hidden) {
+    const first = placeButtons()[0];
+    if (first) {
+      event.preventDefault();
+      first.focus();
+    }
+  } else if (event.key === "Escape" && !areaResults.hidden) {
+    event.preventDefault();
+    closeResults();
+  }
+});
+
+areaResults.addEventListener("keydown", (event) => {
+  const buttons = placeButtons();
+  const at = buttons.indexOf(document.activeElement);
+  if (at < 0) return;
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    const next = at + (event.key === "ArrowDown" ? 1 : -1);
+    if (next < 0) areaQuery.focus();
+    else buttons[Math.min(next, buttons.length - 1)].focus();
+  } else if (event.key === "Escape") {
+    event.preventDefault();
+    closeResults();
+    areaQuery.focus();
+  }
+});
+
+areaForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  clearTimeout(suggestTimer);
+  const q = areaQuery.value.trim();
+  if (q.length < MIN_LETTERS) {
     areaQuery.setAttribute("aria-invalid", "true");
     say("Type at least 2 letters.");
     return;
   }
   areaQuery.removeAttribute("aria-invalid");
-  const button = document.getElementById("area-search");
-  button.setAttribute("aria-busy", "true");
-  try {
-    const { places } = await api.get(`/insights/places?q=${encodeURIComponent(q)}`);
-    areaResults.textContent = "";
-    if (!places.length) {
-      const li = document.createElement("li");
-      li.className = "settings-places__empty";
-      li.textContent = "No places found. Try a nearby larger town.";
-      areaResults.append(li);
-    }
-    for (const place of places) {
-      const li = document.createElement("li");
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "settings-place";
-      b.textContent = place.name;
-      b.addEventListener("click", () =>
-        // Sent back exactly as the search gave it, with its signature: the server only saves a name it handed out.
-        setArea({ latitude: place.latitude, longitude: place.longitude, place_name: place.name,
-          region: place.region, country_code: place.country_code, country_name: place.country_name,
-          signature: place.signature },
-          `Area set to ${place.name}.`).catch(fail));
-      li.append(b);
-      areaResults.append(li);
-    }
-    areaResults.hidden = false;
-    say(places.length ? `${places.length} places found.` : "No places found.");
-  } catch (err) {
-    fail(err);
-  } finally {
-    button.removeAttribute("aria-busy");
-  }
+  searchPlaces(q);
 });
 
 if (!("geolocation" in navigator)) areaLocate.hidden = true;

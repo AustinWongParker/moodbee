@@ -17,6 +17,13 @@ const MARGIN_X = 18;   // how far outside the words the loop goes, in px
 const MARGIN_Y = 12;
 const SECONDS_PER_100PX = 1.6;  // flight speed: a longer loop takes longer, so the bee always looks the same speed
 let counter = 0;
+// Set on the bee itself, so it takes clicks on any page without that page's CSS. Through the style property:
+// the site's CSP blocks style attributes.
+function clickable(g) {
+  g.style.pointerEvents = "auto";
+  g.style.cursor = "pointer";
+  return g;
+}
 
 function el(tag, attrs = {}, ...children) {
   const node = document.createElementNS(SVG, tag);
@@ -134,7 +141,7 @@ function draw(target, svg, reduce) {
 
   if (reduce) {
     // Resting at the end of the words, a little above the line.
-    const resting = el("g", { class: "bee-flight__alive", transform: `translate(${W - 12} ${MARGIN_Y + 4}) rotate(-20)` }, bee(false, true));
+    const resting = clickable(el("g", { class: "bee-flight__alive", transform: `translate(${W - 12} ${MARGIN_Y + 4}) rotate(-20)` }, bee(false, true)));
     svg.replaceChildren(resting);
     return;
   }
@@ -154,9 +161,9 @@ function draw(target, svg, reduce) {
       class: "bee-flight__trail", d, fill: "none", stroke: "#1d1c1a", "stroke-width": 1.6,
       "stroke-dasharray": "3 4", "stroke-linecap": "round", mask: `url(#${maskId})`,
     }),
-    el("g", { class: "bee-flight__alive" },
+    clickable(el("g", { class: "bee-flight__alive" },
       el("animateMotion", { dur, repeatCount: "indefinite", rotate: "auto", path: d }),
-      bee()),
+      bee())),
   );
 }
 

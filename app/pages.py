@@ -18,6 +18,8 @@ bp = Blueprint("pages", __name__)
 PAGE_NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
 PUBLIC_MARK = 'data-auth="public"'
 _cache: dict[str, str] = {}
+# Pages that became part of another page: old links and bookmarks still land in the right place.
+MOVED = {"community": "/buzzing#community"}
 
 
 def _read_page(name: str) -> str | None:
@@ -54,6 +56,8 @@ def index():
 def page(name):
     if name == "landing":
         return redirect(url_for("pages.index"))
+    if name in MOVED:
+        return redirect(MOVED[name])
     return render_page(name)
 
 

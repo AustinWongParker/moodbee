@@ -88,7 +88,12 @@
 .dash-muted { color: var(--muted); margin: 0; }
 .dash-basis { color: var(--muted); font-size: .82rem; margin: .5rem 0 0; }
 .dash-grid { display: grid; gap: 0 1rem; }
-@media (min-width: 48rem) { .dash-grid { grid-template-columns: 1fr 1fr; align-items: start; } }
+@media (min-width: 48rem) {
+  /* Weather and "A few numbers" stack on the left; the taller history card spans both rows on the right,
+     so the numbers sit right under the weather. Any spare height goes to the second row, not under weather. */
+  .dash-grid { grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; align-items: start; }
+  .dash-grid .dash-history { grid-column: 2; grid-row: 1 / span 2; }
+}
 .dash-callout { padding: 1rem; border: 2px dashed var(--line); border-radius: var(--radius); background: var(--cream); }
 .dash-callout p { margin-top: 0; }
 
@@ -123,7 +128,38 @@
 .chart__tip-row strong { margin-left: auto; padding-left: .75rem; }
 .chart__tip .key { width: .6rem; height: .6rem; border-radius: 50%; box-shadow: 0 0 0 1.5px #f5f1e6; }
 
-#weather-strip { margin-top: .4rem; border-top: 1px solid #f3ecda; padding-top: .4rem; }
+#weather-strip { margin-top: .35rem; }
+
+/* Your mood and the weather: average mood bars by kind of day and by temperature */
+.dash-mw__sentence { margin: 0 0 .6rem; font-weight: 650; }
+.dash-mw { display: grid; gap: .75rem 2rem; }
+@media (min-width: 48rem) { .dash-mw { grid-template-columns: 1fr 1fr; } }
+.dash-mw__label { margin: 0 0 .35rem; font-size: .8rem; color: var(--muted); font-weight: 600; }
+.dash-mw__list { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
+/* name and mood on one line, the bar and day count under them, so the big icons leave the bar room */
+.dash-mw__row {
+  display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name value" "track days";
+  gap: .3rem .75rem; align-items: center; font-size: .88rem;
+}
+.dash-mw__name { grid-area: name; }
+.dash-mw__value { grid-area: value; }
+.dash-mw__track { grid-area: track; }
+.dash-mw__days { grid-area: days; }
+.dash-mw__name { display: flex; align-items: center; gap: .35rem; font-weight: 650; line-height: 1.15; }
+.dash-mw__name svg { flex: none; }
+.dash-mw__words { display: flex; flex-direction: column; }
+.dash-mw__words small { color: var(--muted); font-weight: 500; font-size: .75rem; }
+.dash-mw__track { height: .7rem; border-radius: 999px; background: #f3ecda; overflow: hidden; }
+/* Each bar is coloured like its weather: sun gold, clouds grey, rain blue; cooler days blue to warmer red */
+.dash-mw__bar { display: block; height: 100%; min-width: .7rem; border-radius: 999px; }
+.dash-mw__bar--sunny { background: linear-gradient(90deg, #ffe58a, #f5b500); }
+.dash-mw__bar--cloudy { background: linear-gradient(90deg, #dfe3e8, #8d96a3); }
+.dash-mw__bar--wet { background: linear-gradient(90deg, #b9dcff, #2f7fd8); }
+.dash-mw__bar--cool { background: linear-gradient(90deg, #c7ecf5, #3aa0c9); }
+.dash-mw__bar--mild { background: linear-gradient(90deg, #fff0b3, #f2b632); }
+.dash-mw__bar--warm { background: linear-gradient(90deg, #ffd2a8, #e5562b); }
+.dash-mw__value { display: inline-flex; align-items: center; gap: .4rem; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dash-mw__days { color: var(--muted); font-size: .78rem; text-align: right; white-space: nowrap; }
 .dash-strip__caption { color: var(--muted); font-size: .8rem; margin: .2rem 0 0; }
 
 /* Weather today */
@@ -132,6 +168,16 @@
 .dash-wx__text p { margin: 0; }
 .dash-wx__kind { font-weight: 700; font-size: 1.1rem; }
 .dash-wx__temps strong { font-size: 1.4rem; }
+
+/* History Fun Fact */
+.dash-facts { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .7rem; }
+.dash-fact { display: grid; grid-template-columns: minmax(6.4rem, auto) 1fr; gap: .8rem; align-items: center; }
+.dash-fact__year {
+  justify-self: start; padding: .2rem .9rem; border-radius: 999px; background: var(--honey-100);
+  border: 2px solid var(--honey-200); font-weight: 750; font-size: 1.64rem; font-variant-numeric: tabular-nums;
+}
+.dash-fact__text { line-height: 1.45; overflow-wrap: anywhere; }
+@media (max-width: 30rem) { .dash-fact { grid-template-columns: 1fr; gap: .2rem; } }
 
 /* A few numbers */
 .dash-stats { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: .9rem 1rem; }
@@ -150,3 +196,37 @@
 
 /* The flying bee (js/bee-flight.js): only the bee itself takes clicks */
 .bee-flight .bee-flight__alive { pointer-events: auto; cursor: pointer; }
+
+/* Fold or hide each Home card (dashboard-modules.js); the choice is kept in this browser */
+.dash-module__title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; }
+.dash-module__title-row > h2 { margin-bottom: .25rem; }
+.dash-module__tools { display: flex; gap: .25rem; flex: none; margin: -.2rem -.35rem 0 0; }
+.dash-module__tool {
+  display: inline-grid; place-items: center; width: 2rem; height: 2rem; padding: 0; border: 1.5px solid var(--line);
+  border-radius: 50%; background: var(--surface); color: var(--charcoal-900); font: inherit; font-size: 1.1rem;
+  font-weight: 700; line-height: 1; cursor: pointer;
+}
+.dash-module__tool:hover { background: var(--honey-100); border-color: var(--amber-600); }
+.dash-module__tool:focus-visible { box-shadow: var(--focus); outline: none; }
+.dash-module--folded .dash-module__away { display: none !important; }
+.dash-module--folded.card { padding-bottom: .75rem; }
+.dash-module--off { display: none !important; }
+.dash-card__head > div:first-child { flex: 1 1 auto; min-width: 0; }
+.dash-changes-module { margin-top: 1rem; }
+.dash-module__heading { font-size: .95rem; margin: 0 0 .4rem; color: var(--muted); }
+.dash-hidden {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .5rem; margin-top: 1.25rem; padding: .75rem 1rem;
+  border: 1.5px dashed var(--line); border-radius: var(--radius-sm); font-size: .9rem;
+}
+.dash-hidden[hidden] { display: none; }
+.dash-hidden__title { font-weight: 700; margin-right: .25rem; }
+.dash-hidden__chip {
+  min-height: 2rem; padding: .2rem .75rem; border: 1.5px solid var(--line); border-radius: 999px; background: var(--surface);
+  font: inherit; font-size: .88rem; cursor: pointer;
+}
+.dash-hidden__chip:hover { border-color: var(--amber-600); }
+.dash-hidden__chip:focus-visible { box-shadow: var(--focus); outline: none; }
+
+/* An average next to its face (js/mood-scale.js): the face a little bigger than the number beside it */
+.avg { white-space: nowrap; }
+.avg-face { display: inline-block; width: 1.4em; height: 1.4em; vertical-align: -.38em; margin-right: .2em; }

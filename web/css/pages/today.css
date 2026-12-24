@@ -8,7 +8,8 @@
 .day-picker__today[hidden] { display: none; }
 
 .slots { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: 1rem; align-items: start; }
-@media (min-width: 60rem) { .slots { grid-template-columns: repeat(3, 1fr); } }
+/* minmax(0, 1fr): three equal columns that never grow past the page, whatever is inside them */
+@media (min-width: 60rem) { .slots { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .slot.card + .slot.card { margin-top: 0; }
 .slot { position: relative; }
 /* Card header: one button (icon, name, status, arrow) that opens or folds the card */
@@ -55,7 +56,19 @@
   margin-left: auto; display: inline-flex; align-items: center; gap: .35rem;
   font-size: .9rem; font-weight: 600; color: var(--muted); white-space: nowrap;
 }
-.slot__toggle-face { width: 28px; height: 28px; }
+.slot__toggle-face { width: 28px; height: 28px; flex: none; }
+/* A narrow folded card can't fit the name, "Done", the face and the mood word. First "Done" goes (the green
+   tick on the icon already says it), then, three across the page, the word too, leaving the face. Hidden only
+   from sight: screen readers still hear both words. */
+.slot__toggle { container-type: inline-size; }
+@container (max-width: 22rem) {
+  .slot__done { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+@container (max-width: 17rem) {
+  .slot__toggle-status span {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+}
 .slot__toggle-chevron { flex: none; display: grid; place-items: center; color: var(--muted); transition: transform .15s; }
 .slot__toggle-chevron svg { width: 1.25rem; height: 1.25rem; }
 .slot__toggle[aria-expanded="true"] .slot__toggle-chevron { transform: rotate(180deg); }
@@ -112,6 +125,19 @@
 .chip__input:focus-visible + .chip { box-shadow: var(--focus); }
 .chip--static { cursor: default; background: var(--honey-100); border-color: var(--honey-200); }
 .tag-picker__add { margin-top: .25rem; font-weight: 700; }
+.tag-picker__more { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; align-items: center; }
+.tag-picker__ideas { margin-top: .25rem; font-weight: 700; }
+
+/* "Need ideas?": suggested tags to add with one tap */
+.tag-ideas { margin-top: .5rem; padding: .75rem; border-radius: var(--radius-sm); background: var(--honey-100); }
+.tag-ideas__title { margin: 0 0 .5rem; font-weight: 700; font-size: .9rem; }
+.tag-ideas__none { margin: 0; font-size: .88rem; }
+.tag-ideas__note { margin: .5rem 0 0; font-size: .78rem; color: var(--muted); }
+.tag-ideas .slot__actions { margin-top: .6rem; }
+.chip--idea { font: inherit; font-size: .88rem; color: var(--charcoal-900); border-style: dashed; }
+.chip--idea:focus-visible { box-shadow: var(--focus); outline: none; }
+.chip--idea > span:first-child { margin-right: .3rem; font-weight: 800; }
+.chip__popular { margin-left: .3rem; }
 
 .new-tag { margin-top: .5rem; padding: .75rem; border-radius: var(--radius-sm); background: var(--honey-100); }
 .new-tag__fields { display: grid; grid-template-columns: 2fr 1fr; gap: .5rem; }
@@ -134,7 +160,6 @@
 .share-option__input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 .share-option:has(input:checked) { background: var(--honey-500); color: var(--charcoal-900); font-weight: 800; }
 .share-option:has(input:focus-visible) { box-shadow: var(--focus); }
-.share-option:has(input[value="public"]:checked) .share-option__title::before { content: "🐝 "; }
 .share__hint { margin: .4rem 0 0; font-size: .85rem; }
 
 /* "Public" marker on a saved check-in */
