@@ -134,8 +134,9 @@ html { scroll-padding-top: 5rem; }
 body.has-tabbar { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); }
 
 @media (min-width: 48rem) {
-  .app-nav { position: static; height: auto; padding: 0; background: none; border: 0; }
-  .app-nav ul { display: flex; gap: .25rem; height: auto; }
+  /* Fills the space between the logo and Log out, with the tabs centred in it */
+  .app-nav { position: static; height: auto; padding: 0; background: none; border: 0; flex: 1 1 auto; min-width: 0; }
+  .app-nav ul { display: flex; justify-content: center; gap: .25rem; height: auto; }
   .app-nav a {
     flex-direction: row; gap: .4rem; padding: .45rem .8rem; border-radius: 999px;
     color: var(--charcoal-900); font-size: .95rem;
