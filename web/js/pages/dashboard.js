@@ -8,6 +8,7 @@ import { flyAround } from "../bee-flight.js";
 import { bothTemps, toF } from "../temps.js";
 import { smoothPath } from "../smooth-path.js";
 import { setUpModules } from "./dashboard-modules.js";
+import { averageBand, averageFace, averageWithFace } from "../mood-scale.js";
 
 const user = await session;
 
@@ -52,7 +53,6 @@ const fmt1 = (v) => (v === null || v === undefined ? "–" : v.toFixed(1));
 const parseDay = (s) => new Date(`${s}T12:00:00`);
 const dayLabel = (s, opts = { weekday: "short", day: "numeric", month: "short" }) => parseDay(s).toLocaleDateString(undefined, opts);
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const moodWord = (v) => MOOD_WORDS[Math.min(5, Math.max(1, Math.round(v)))];
 
 function face(mood, size = 20, className = "dash-face") {
   const img = el("img", className);
@@ -247,7 +247,9 @@ function changeTile(title, ch, describe) {
   arrow.setAttribute("aria-hidden", "true");
   const word = dir === "up" ? "up" : dir === "down" ? "down" : "no change,";
   value.append(arrow, el("span", "visually-hidden", `${word} `), `${dir === "flat" ? "" : ch.pct > 0 ? "+" : "−"}${Math.abs(ch.pct).toFixed(0)}%`);
-  tile.append(value, el("p", "dash-change__note", describe(ch)));
+  const note = el("p", "dash-change__note");
+  note.append(...[].concat(describe(ch)));  // text, with a face next to each average
+  tile.append(value, note);
   return tile;
 }
 
@@ -255,14 +257,16 @@ function renderChanges() {
   const { day, week } = data.change;
   const dayTile = changeTile(day && day.latest.date === data.today.date ? "Today vs your last day" : "Your latest day vs the one before", day, (ch) => {
     if (!ch) return "Check in on two different days to compare them.";
-    return `${fmt1(ch.latest.average)} on ${dayLabel(ch.latest.date)}, ${ch.diff >= 0 ? "from" : "down from"} ${fmt1(ch.previous.average)} on ${dayLabel(ch.previous.date)}.`;
+    return [averageWithFace(ch.latest.average), ` on ${dayLabel(ch.latest.date)}, ${ch.diff >= 0 ? "from" : "down from"} `,
+      averageWithFace(ch.previous.average), ` on ${dayLabel(ch.previous.date)}.`];
   });
   const weekTile = changeTile("Last 7 days vs the 7 before", week, (ch) => {
     if (!ch) {
       if (!week.this_week.days) return "No check-ins in the last 7 days yet.";
       return "Nothing in the 7 days before to compare with yet.";
     }
-    return `Average ${fmt1(ch.this_week.average)} over ${plural(ch.this_week.days, "day")}, against ${fmt1(ch.last_week.average)} over ${plural(ch.last_week.days, "day")}.`;
+    return ["Average ", averageWithFace(ch.this_week.average), ` over ${plural(ch.this_week.days, "day")}, against `,
+      averageWithFace(ch.last_week.average), ` over ${plural(ch.last_week.days, "day")}.`];
   });
   $("dash-changes").replaceChildren(dayTile, weekTile);
 }
@@ -328,7 +332,7 @@ function renderTrend() {
     cross.setAttribute("x2", x(i));
     cross.setAttribute("visibility", "visible");
     const rows = [el("div", "chart__tip-title", dayLabel(d.date))];
-    rows.push(tipLine(HONEY, "That day", d.average === null ? "no check-in" : `${fmt1(d.average)} ${moodWord(d.average)}`));
+    rows.push(tipLine(HONEY, "That day", d.average === null ? "no check-in" : `${fmt1(d.average)} ${averageBand(d.average).word}`));
     if (d.weather) {
       const kind = weatherKind(d.weather);
       const temp = d.weather.temp_high_c === null ? "" : bothTemps(d.weather.temp_high_c);
@@ -373,7 +377,7 @@ function moodBar(icon, label, avg, days, note, tone) {
     bar.style.width = `${Math.max((avg - 1) / 4, 0.02) * 100}%`;  // 1 (mad) at the left edge, 5 (great) at the right
     track.append(bar);
     const value = el("span", "dash-mw__value");
-    value.append(face(avg, 36), `${fmt1(avg)} ${moodWord(avg)}`);
+    value.append(averageFace(avg, 36), `${fmt1(avg)} ${averageBand(avg).word}`);
     row.append(name, track, value, el("span", "dash-mw__days", plural(days, "day")));
   } else {
     row.append(name, track, el("span", "dash-mw__value dash-muted", "–"),
@@ -534,20 +538,26 @@ async function loadHistory() {
 function renderStats() {
   const s = data.stats;
   const items = [];
-  const stat = (label, value, note, mood) => {
+  // mood: one check-in's face; avg: a day's average, shown with its band's face
+  const stat = (label, value, note, mood, avg) => {
     const li = el("li", "dash-stat");
     const v = el("p", "dash-stat__value");
-    if (mood) v.append(face(mood, 26));
+    if (avg !== undefined) v.append(averageFace(avg, 26));
+    else if (mood) v.append(face(mood, 26));
     v.append(value);
     li.append(el("p", "dash-stat__label", label), v);
-    if (note) li.append(el("p", "dash-stat__note", note));
+    if (note) {
+      const n = el("p", "dash-stat__note");
+      n.append(...[].concat(note));
+      li.append(n);
+    }
     items.push(li);
   };
   const st = s.streak;
   stat("Streak", plural(st.days, "day"),
     st.days === 0 ? "Check in today to start one." : st.includes_today ? "in a row, today included" : "in a row. Check in today to keep it going!");
-  if (s.best_day) stat("Best day this month", dayLabel(s.best_day.date), `average ${fmt1(s.best_day.average)}`, s.best_day.average);
-  if (s.worst_day) stat("Hardest day this month", dayLabel(s.worst_day.date), `average ${fmt1(s.worst_day.average)}`, s.worst_day.average);
+  if (s.best_day) stat("Best day this month", dayLabel(s.best_day.date), ["average ", averageWithFace(s.best_day.average)], null, s.best_day.average);
+  if (s.worst_day) stat("Hardest day this month", dayLabel(s.worst_day.date), ["average ", averageWithFace(s.worst_day.average)], null, s.worst_day.average);
   if (s.common_mood) {
     const c = s.common_mood;
     stat("Most common mood", c.name.replace(/^./, (ch) => ch.toUpperCase()),

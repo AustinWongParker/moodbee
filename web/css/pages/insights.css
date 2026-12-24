@@ -169,3 +169,7 @@
 .tags__link { position: absolute; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; }
 .tags__link--up { background: #e7c766; }
 .tags__link--down { background: #9cc3ef; }
+
+/* An average next to its face (js/mood-scale.js): the face a little bigger than the number beside it */
+.avg { white-space: nowrap; }
+.avg-face { display: inline-block; width: 1.4em; height: 1.4em; vertical-align: -.38em; margin-right: .2em; }

@@ -226,3 +226,7 @@
 }
 .dash-hidden__chip:hover { border-color: var(--amber-600); }
 .dash-hidden__chip:focus-visible { box-shadow: var(--focus); outline: none; }
+
+/* An average next to its face (js/mood-scale.js): the face a little bigger than the number beside it */
+.avg { white-space: nowrap; }
+.avg-face { display: inline-block; width: 1.4em; height: 1.4em; vertical-align: -.38em; margin-right: .2em; }

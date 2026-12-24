@@ -4,6 +4,7 @@ import { session } from "../layout.js";
 import { bothTemps, toF } from "../temps.js";
 import "../title-bee.js";
 import { smoothPath } from "../smooth-path.js";
+import { averageBand, averageWithFace } from "../mood-scale.js";
 
 await session;
 
@@ -48,9 +49,9 @@ const parseDay = (s) => new Date(`${s}T12:00:00`);
 const dayLabel = (s, opts = { day: "numeric", month: "short" }) => parseDay(s).toLocaleDateString(undefined, opts);
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-function moodWord(v) {
-  return MOOD_WORDS[Math.min(5, Math.max(1, Math.round(v)))];
-}
+// An average with its band's face, or a dash when there is none (tables and dot plots).
+const avgOrDash = (v) => (v === null || v === undefined ? "–" : averageWithFace(v));
+const td = (content) => { const cell = el("td"); cell.append(content); return cell; };
 
 function face(mood, size = 20) {
   const img = el("img", "ins-face");
@@ -104,13 +105,17 @@ function renderTiles() {
   const slots = data.slots.filter((s) => s.count > 0).sort((a, b) => b.average - a.average);
   const tiles = [
     ["Days logged", String(t.days), `${plural(t.entries, "check-in")} ${rangeText(data.range)}`],
-    ["Average mood", fmt1(t.average), t.average ? `about ${moodWord(t.average)}` : ""],
+    ["Average mood", avgOrDash(t.average), t.average ? `about ${averageBand(t.average).word}` : ""],
     ["Best time of day", slots.length > 1 ? slots[0].slot.replace(/^./, (c) => c.toUpperCase()) : "–",
-      slots.length > 1 ? `average ${fmt1(slots[0].average)}` : "check in at different times to see"],
+      slots.length > 1 ? ["average ", averageWithFace(slots[0].average)] : "check in at different times to see"],
   ];
   $("ins-tiles").replaceChildren(...tiles.map(([label, value, note]) => {
     const tile = el("div", "card ins-tile");
-    tile.append(el("p", "ins-tile__label", label), el("p", "ins-tile__value", value), el("p", "ins-tile__note", note));
+    const v = el("p", "ins-tile__value");
+    const n = el("p", "ins-tile__note");
+    v.append(value);
+    n.append(...[].concat(note));
+    tile.append(el("p", "ins-tile__label", label), v, n);
     return tile;
   }));
 }
@@ -220,7 +225,7 @@ function renderTrend() {
     const rows = [el("div", "chart__tip-title", dayLabel(best.d.date, { weekday: "short", day: "numeric", month: "short" }))];
     for (const s of SERIES) {
       const v = best.d[s.key];
-      if (v !== null && v !== undefined) rows.push(tipLine(s.color, s.label, s.key === "average" ? fmt1(v) : `${v} ${MOOD_WORDS[v]}`));
+      if (v !== null && v !== undefined) rows.push(tipLine(s.color, s.label, s.key === "average" ? `${fmt1(v)} ${averageBand(v).word}` : `${v} ${MOOD_WORDS[v]}`));
     }
     tip.show(best.px, y(best.d.average ?? 3), rows);
   }
@@ -252,10 +257,9 @@ function renderTrendSummary() {
   const first = mean(days.slice(0, half));
   const second = mean(days.slice(days.length - half));
   const diff = second - first;
-  const scores = `${fmt1(first)} in the first half, ${fmt1(second)} in the second, out of 5`;
-  line.textContent = Math.abs(diff) < 0.2
-    ? `Your mood has stayed about the same ${rangeText(data.range)} (${scores}).`
-    : `Your mood has been ${diff > 0 ? "going up" : "going down"} ${rangeText(data.range)}: ${scores}.`;
+  const scores = [averageWithFace(first), " in the first half, ", averageWithFace(second), " in the second, out of 5"];
+  if (Math.abs(diff) < 0.2) line.replaceChildren(`Your mood has stayed about the same ${rangeText(data.range)} (`, ...scores, ").");
+  else line.replaceChildren(`Your mood has been ${diff > 0 ? "going up" : "going down"} ${rangeText(data.range)}: `, ...scores, ".");
 }
 
 function renderTrendTable() {
@@ -268,7 +272,7 @@ function renderTrendTable() {
   for (const d of [...data.series].reverse()) {
     const row = el("tr");
     row.append(el("td", "", dayLabel(d.date, { weekday: "short", day: "numeric", month: "short" })),
-      el("td", "", fmt1(d.average)), el("td", "", d.morning ?? "–"), el("td", "", d.afternoon ?? "–"),
+      td(avgOrDash(d.average)), el("td", "", d.morning ?? "–"), el("td", "", d.afternoon ?? "–"),
       el("td", "", d.night ?? "–"));
     body.append(row);
   }
@@ -304,7 +308,9 @@ function dotPlot(container, rows) {
       dot.title = `${r.label}: ${fmt1(r.average)}`;
       track.append(dot);
     }
-    row.append(label, track, el("strong", "dots__value", r.average === null ? "–" : fmt1(r.average)));
+    const value = el("strong", "dots__value");
+    value.append(avgOrDash(r.average));
+    row.append(label, track, value);
     list.append(row);
   }
   container.replaceChildren(list);
@@ -377,7 +383,7 @@ function renderWeather() {
   const tb = el("tbody");
   for (const p of [...w.points].reverse()) {
     const row = el("tr");
-    row.append(el("td", "", dayLabel(p.date)), el("td", "", fmt1(p.mood)), el("td", "", p.temp_high_c === null ? "–" : fmt1(toF(p.temp_high_c))), el("td", "", fmt1(p.temp_high_c)),
+    row.append(el("td", "", dayLabel(p.date)), td(avgOrDash(p.mood)), el("td", "", p.temp_high_c === null ? "–" : fmt1(toF(p.temp_high_c))), el("td", "", fmt1(p.temp_high_c)),
       el("td", "", fmt1(p.precipitation_mm)), el("td", "", fmt1(p.sunshine_hours)), el("td", "", p.condition || "–"));
     tb.append(row);
   }
@@ -456,7 +462,7 @@ function drawScatter(box, w) {
     if (!best || bestD > 30 ** 2) { tip.hide(); return; }
     tip.show(best.cx, best.cy, [
       el("div", "chart__tip-title", dayLabel(best.p.date, { weekday: "short", day: "numeric", month: "short" })),
-      tipLine(null, "Mood", fmt1(best.p.mood)),
+      tipLine(null, "Mood", `${fmt1(best.p.mood)} ${averageBand(best.p.mood).word}`),
       tipLine(null, "Warmest", bothTemps(best.p.temp_high_c, 1)),
       tipLine(null, "Kind of day", best.p.condition || "–"),
     ]);
