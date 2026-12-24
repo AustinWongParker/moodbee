@@ -398,7 +398,10 @@ function moodBar(icon, label, avg, days, note) {
   const track = el("span", "dash-mw__track");
   if (days >= MIN_GROUP) {
     const bar = el("span", "dash-mw__bar");
-    bar.style.width = `${((avg - 1) / 4) * 100}%`;  // 1 (mad) at the left edge, 5 (great) at the right
+    const share = Math.max((avg - 1) / 4, 0.02);  // 1 (mad) at the left edge, 5 (great) at the right
+    bar.style.width = `${share * 100}%`;
+    // The mad-to-great gradient spans the whole track, so where a bar stops shows the colour of that mood.
+    bar.style.backgroundSize = `${100 / share}% 100%`;
     track.append(bar);
     const value = el("span", "dash-mw__value");
     value.append(face(avg, 18), `${fmt1(avg)} ${moodWord(avg)}`);

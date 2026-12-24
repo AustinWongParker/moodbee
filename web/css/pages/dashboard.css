@@ -143,7 +143,11 @@
 .dash-mw__words { display: flex; flex-direction: column; }
 .dash-mw__words small { color: var(--muted); font-weight: 500; font-size: .75rem; }
 .dash-mw__track { height: .7rem; border-radius: 999px; background: #f3ecda; overflow: hidden; }
-.dash-mw__bar { display: block; height: 100%; min-width: .7rem; border-radius: 999px; background: var(--honey-500); }
+/* Colours of the mood faces, mad to great (img/mad1.png ... great5.png) */
+.dash-mw__bar {
+  display: block; height: 100%; min-width: .7rem; border-radius: 999px;
+  background: linear-gradient(90deg, #eb3134, #ef642d 25%, #ffba31 50%, #c3d842 75%, #78bc4f) left / 100% 100% no-repeat;
+}
 .dash-mw__value { display: inline-flex; align-items: center; gap: .3rem; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .dash-mw__days { color: var(--muted); font-size: .78rem; text-align: right; white-space: nowrap; }
 @media (max-width: 30rem) {
