@@ -131,8 +131,7 @@ someone else" or by donations. Size M. Phase 5.
 - **No lifetime price at first.** Each AI reflection costs money every time, so a one-off payment for ongoing AI use
   doesn't add up. Revisit once real AI costs per supporter are known from `AiSummary` counts and the Anthropic usage
   page. If added, it could cover every perk except P1.
-- **Prices in local currency**: set USD, EUR, GBP, CAD and AUD prices in Stripe so people outside the US see round
-  numbers.
+- **US dollars only**: payments launch in the US only (section 5), so one USD price per plan.
 - **Check the numbers**: before launch, take the token use per summary from real calls and current Claude prices from
   Anthropic's pricing page, and make sure a supporter making the most AI reflections still costs less than $3 a month.
   If not, limit the 90-day period or switch summaries to a cheaper model. The free limit stays.
@@ -147,8 +146,8 @@ monthly/yearly and cancelling. moodbee never sees card details, and no Stripe sc
 
 | Option | Fees | Who handles sales tax/VAT | Fees on $3/month | Fees on $24/year |
 |---|---|---|---|---|
-| **Stripe + Managed Payments** (Stripe is merchant of record) | card 2.9% + 30¢, Billing 0.7%, plus 3.5% | Stripe, worldwide | about $0.51 (17%) | about $2.00 (8%) |
-| Stripe alone, with Stripe Tax | card 2.9% + 30¢, Billing 0.7%, Tax 0.5% | moodbee registers and files; Stripe Tax calculates and collects | about $0.42 (14%) | about $1.28 (5%) |
+| Stripe + Managed Payments (Stripe is merchant of record) | card 2.9% + 30¢, Billing 0.7%, plus 3.5% | Stripe, worldwide | about $0.51 (17%) | about $2.00 (8%) |
+| **Stripe alone, with Stripe Tax** (chosen) | card 2.9% + 30¢, Billing 0.7%, Tax 0.5% | moodbee registers and files; Stripe Tax calculates and collects | about $0.42 (14%) | about $1.28 (5%) |
 | Lemon Squeezy (merchant of record, owned by Stripe) | about 5% + 50¢ | Lemon Squeezy | about $0.65 (22%) | about $1.70 (7%) |
 
 Sources: [Stripe pricing][stripe-pricing], [Stripe Billing pricing][stripe-billing], [Stripe Tax pricing][stripe-tax],
@@ -156,13 +155,41 @@ Sources: [Stripe pricing][stripe-pricing], [Stripe Billing pricing][stripe-billi
 reviews, not its own page, and it was bought by Stripe in 2024 ([TechCrunch][ls-tc], [Lemon Squeezy blog][ls-blog]).
 International cards add 1.5% and currency conversion 1% on plain Stripe ([Stripe pricing][stripe-pricing]).
 
-**Pick Stripe with Managed Payments**, if Stripe offers it to the account when it is opened. The reason is tax: the
-EU, the UK and many other countries charge VAT on digital subscriptions sold to their residents from the first sale
-by a foreign seller, and a solo developer can't register in all of them. With Stripe as merchant of record, Stripe
-collects and files those taxes and the receipts come from Stripe. It works through Stripe Checkout only, which is
-what this plan uses anyway. If Managed Payments isn't available, use plain Stripe with Stripe Tax, sell first to the
-US (collect where moodbee's home state requires), and add countries as they come. Ask an accountant before taking
-money outside the US.
+**Decided (2026-12-23): payments launch in the US only, with plain Stripe and Stripe Tax.** The free app stays open
+to everyone, worldwide; only paying (the supporter tier and donations) is limited to US billing addresses.
+
+Why: the EU, the UK and many other countries charge VAT on digital subscriptions sold to their residents from the
+first sale by a foreign seller, and a solo developer can't register in all of them. Selling only to the US avoids
+EU and UK VAT entirely, and plain Stripe is the cheapest option (about $0.42 on $3, $1.28 on $24).
+
+US sales tax:
+
+- **One-time check, before launch:** does the user's home state tax digital subscriptions of this kind (an online
+  service, sometimes called SaaS or a "digital automated service")? States differ a lot. If it does, register there
+  and add that one registration in Stripe Tax, so Stripe calculates and collects it at Checkout. If it doesn't,
+  no registration is needed yet. Confirm with the state's revenue department or an accountant.
+- **No other state at first.** A seller only owes another state's sales tax after passing that state's "economic
+  nexus" threshold, in most states around $100,000 of sales a year, in some also a number of transactions. A $24
+  subscription is far below that.
+- **Turn on Stripe Tax threshold monitoring**, which tracks sales per state and warns when moodbee nears a
+  threshold. Register in a state only when Stripe warns.
+- Donations unlock nothing, so they are gifts rather than sales; ask the accountant to confirm they need no sales
+  tax, and leave tax off the donation link unless told otherwise.
+
+Limiting payments to the US:
+
+- Checkout requires a billing address (`billing_address_collection: "required"`), and Stripe Tax needs it anyway.
+- Stripe Checkout has no plain "billing country" filter, so moodbee enforces it twice: a Stripe Radar rule blocking
+  cards and billing addresses outside the US (check at setup which rules the account's Radar plan allows), and a
+  server check in the webhook: a completed Checkout whose billing country isn't `US` is cancelled and refunded at
+  once, with a kind email saying the tier isn't available there yet.
+- The same applies to the donation Payment Link.
+- moodbee doesn't guess anyone's country from their IP. The Supporter page just says "Supporter is available in the
+  US for now. Everything free works everywhere."
+
+Expanding to other countries later is its own phase (section 7): most likely by switching to a merchant of record
+(Stripe Managed Payments, or Lemon Squeezy or Paddle), which collects and files VAT for moodbee, or, for one or two
+countries only, registering there through Stripe Tax.
 
 The fees show why yearly should be the default choice on the page: the 30¢ per charge eats 10% of a $3 payment, but
 about 1% of a $24 one.
@@ -170,8 +197,9 @@ about 1% of a $24 one.
 ### Donations
 
 - **First (phase 0, no code): a Stripe Payment Link** for a one-off gift, amount chosen by the giver, from the same
-  Stripe account. Card fees only (2.9% + 30¢). Or **Ko-fi**: 0% Ko-fi fee on one-off tips, processor fees only
-  ([Ko-fi help][kofi]), but it is a second account and its page shows Ko-fi branding.
+  Stripe account, limited to US billing addresses like the tier (section 5). Card fees only (2.9% + 30¢).
+  Ko-fi (0% Ko-fi fee on one-off tips, processor fees only, [Ko-fi help][kofi]) was the alternative, but it is a
+  second account and can't be held to US-only the same way, so it is left out for now.
 - **GitHub Sponsors** suits the public repo for developers: no GitHub fee from personal accounts, up to 6% from
   organisations ([GitHub docs][ghs]). Add a `FUNDING.yml` link, not a place for everyday users.
 - Gifts to moodbee are **not** charitable donations and not tax-deductible; the page must say so.
@@ -236,18 +264,20 @@ Nothing about mood, notes or tags is sent to Stripe. Stripe gets only the moodbe
   future, `past_due` for up to 7 days (grace while the card is retried), or `gifted_supporter_until` is today or later.
 - `GET /api/billing/status`: supporter state and the prices to show.
 - `POST /api/billing/checkout {plan}`: creates a Checkout Session (mode `subscription`, `client_reference_id` = user
-  id, existing customer if any, success and cancel URLs on moodbee) and returns its URL. `@login_required`,
+  id, existing customer if any, `billing_address_collection: "required"`, automatic tax on, success and cancel URLs
+  on moodbee) and returns its URL. `@login_required`,
   rate-limited.
 - `POST /api/billing/portal`: creates a Customer Portal session and returns its URL.
 - `POST /api/billing/webhook`: checks the `Stripe-Signature` header with `STRIPE_WEBHOOK_SECRET`, ignores event ids
   already in `billing_event`, and updates `subscription` on `checkout.session.completed`,
   `customer.subscription.created/updated/deleted`, `invoice.paid` and `invoice.payment_failed`. Returns 200 fast.
-  It reads the subscription back from Stripe rather than trusting event order.
+  It reads the subscription back from Stripe rather than trusting event order. If the Checkout's billing country
+  isn't in `BILLING_COUNTRIES`, it cancels the subscription, refunds the charge and doesn't grant the perks.
 - After Checkout, the success page also calls `GET /api/billing/status?session_id=...`, which fetches the session from
   Stripe, so the perk works at once even if the webhook is late (Render's free plan sleeps; Stripe retries webhooks
   for days, but the person is waiting now).
 - Config in `app/config.py`: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_MONTH`, `STRIPE_PRICE_YEAR`,
-  `STRIPE_PRICE_FOUNDING`, `BILLING_ENABLED` (off by default). All from `data/.env`; test-mode keys on UAT, live keys
+  `STRIPE_PRICE_FOUNDING`, `BILLING_COUNTRIES` (default `US`), `BILLING_ENABLED` (off by default). All from `data/.env`; test-mode keys on UAT, live keys
   only on production. The user types the keys.
 - `app/security.py` (shared): the webhook route must skip the CSRF and JSON checks; its signature is its protection.
 - `requirements.txt`: the `stripe` package. Tests use Stripe's signed test payloads built locally (no network), like
@@ -274,7 +304,7 @@ Nothing about mood, notes or tags is sent to Stripe. Stripe gets only the moodbe
 ### Pages
 
 - New `web/pages/supporter.html` (+ css, js): what the tier gives, both prices with yearly first, what stays free,
-  "Cancel any time in two clicks", the donation link, and later the pay-what-you-can link.
+  "Cancel any time in two clicks", "Available in the US for now", the donation link, and later the pay-what-you-can link.
 - Settings (`web/pages/settings.html`): a "Support moodbee" section: status, renewal date, "Manage or cancel"
   (portal), donation link.
 - Insights: where a supporter perk would appear (new AI period choices, P2 cards), a single soft card: what it is,
@@ -285,14 +315,16 @@ Nothing about mood, notes or tags is sent to Stripe. Stripe gets only the moodbe
 
 ### Privacy policy and terms
 
-Both pages are needed before taking money, and Stripe Checkout links to them.
+Both pages are needed before taking money, and Stripe Checkout links to them. Payments are US-only, but the free app
+is open worldwide, so the privacy work doesn't shrink: GDPR (and the UK's version) can still apply to free users in
+Europe, and Washington's My Health My Data Act and the FTC's Health Breach Notification Rule cover mood data whoever
+pays. The consent wording for AI reflections and the privacy policy stay as planned.
 
-- New `web/pages/privacy.html`: what moodbee stores, that payments go through Stripe (merchant of record, if Managed
-  Payments) and what Stripe gets (email, payment details, country, no mood data), that AI reflections send notes to
+- New `web/pages/privacy.html`: what moodbee stores, that payments go through Stripe (US only) and what Stripe gets (email, payment details, country, no mood data), that AI reflections send notes to
   Anthropic only when turned on, no ads, no trackers, how to export and delete, how long Stripe keeps records.
 - New `web/pages/terms.html`: what the tier includes and that perks can change (with notice), price and renewal,
-  how to cancel, refunds (suggest: any charge refunded on request within 14 days; EU and UK buyers have a 14-day
-  right to cancel digital services), that donations unlock nothing and are not tax-deductible, that moodbee is not
+  how to cancel, that paying is open to US billing addresses only, refunds (suggest: any charge refunded on request
+  within 14 days), that donations unlock nothing and are not tax-deductible, that moodbee is not
   medical care.
 - About page "Your data" links to the privacy policy.
 - Have a lawyer or a reputable template service check both before launch; this plan is not legal advice.
@@ -315,8 +347,10 @@ Each phase goes to `UAT` first, with Stripe in test mode, then to production whe
 | 4 | Turn on live payments with founding prices. User enters live keys, sets prices, approves the release | User + leader | S |
 | 5 | P2 (deeper patterns), P3 (year in bees, before the year end), P4 (printable report), yearly renewal email, pay what you can | Workers in parallel (different files) | M each |
 | 6 | Store apps: hide buy buttons outside the US, read status from the account; decide on in-app purchase | With the Capacitor work | M |
+| 7 | Payments outside the US: pick a merchant of record (Stripe Managed Payments, Lemon Squeezy or Paddle) or register in chosen countries with Stripe Tax; local-currency prices; widen `BILLING_COUNTRIES`; terms add the EU/UK 14-day right to cancel | User decides; worker | M |
 
-Before phase 4: Render's paid plan and database (free databases are deleted after 30 days), the security review
+Before phase 4: the home-state sales tax check (section 5), Stripe Tax threshold monitoring on, the US-only Radar
+rule tested, Render's paid plan and database (free databases are deleted after 30 days), the security review
 extended to the billing routes (webhook signature, no secrets in logs, rate limits on checkout), and the user's
 approval of prices, terms and accounts.
 
@@ -324,8 +358,8 @@ approval of prices, terms and accounts.
 
 1. ~~Free AI limit~~ Decided: free stays one a day of the last 30 days (section 3, P1).
 2. Price: $3/$24 with $20 founding, or something else in the $2–4 range.
-3. Provider: Stripe with Managed Payments (recommended) or plain Stripe with Stripe Tax.
-4. Donations: Stripe Payment Link (one account) or Ko-fi (separate, 0% platform fee on one-off tips).
+3. ~~Provider~~ Decided: plain Stripe with Stripe Tax, payments US-only at launch (section 5).
+4. ~~Donations~~ Decided with 3: a Stripe Payment Link, US-only.
 5. Whether to offer pay-what-you-can supporter months (phase 5).
 
 [mozilla]: https://www.mozillafoundation.org/en/blog/shady-mental-health-apps-inch-toward-privacy-and-security-improvements-but-many-still-siphon-personal-data/
