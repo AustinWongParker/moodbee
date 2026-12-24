@@ -1,0 +1,495 @@
+// Dashboard (home after sign-in): today's check-ins, how mood is moving, weather. Drawn by hand in SVG,
+// in the same style as Insights (no chart library, no CDN). Data from GET /api/dashboard.
+import { api } from "../api.js";
+import { session } from "../layout.js";
+
+await session;
+
+const SVG = "http://www.w3.org/2000/svg";
+const FACES = { 1: "mad1", 2: "upset2", 3: "neutral3", 4: "happy4", 5: "great5" };
+const MOOD_WORDS = { 1: "mad", 2: "upset", 3: "neutral", 4: "happy", 5: "great" };
+const SLOTS = [
+  { key: "morning", label: "Morning" },
+  { key: "afternoon", label: "Afternoon" },
+  { key: "night", label: "Night" },
+];
+const HONEY = "#c48a00";
+const CHARCOAL = "#1d1c1a";
+const BLUE = "#257de0";
+
+const $ = (id) => document.getElementById(id);
+const errorBox = $("dash-error");
+const status = $("status");
+let data = null;
+
+// --- Small helpers ------------------------------------------------------------------------------
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function svgEl(tag, attrs = {}) {
+  const node = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  return node;
+}
+
+const fmt1 = (v) => (v === null || v === undefined ? "–" : v.toFixed(1));
+const parseDay = (s) => new Date(`${s}T12:00:00`);
+const dayLabel = (s, opts = { weekday: "short", day: "numeric", month: "short" }) => parseDay(s).toLocaleDateString(undefined, opts);
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const moodWord = (v) => MOOD_WORDS[Math.min(5, Math.max(1, Math.round(v)))];
+
+function face(mood, size = 20, className = "dash-face") {
+  const img = el("img", className);
+  img.src = `/img/${FACES[Math.min(5, Math.max(1, Math.round(mood)))]}.png`;
+  img.alt = "";
+  img.width = size;
+  img.height = size;
+  return img;
+}
+
+function currentSlot() {  // same hours as the Today page
+  const hour = new Date().getHours();
+  if (hour >= 4 && hour < 12) return "morning";
+  if (hour >= 12 && hour < 18) return "afternoon";
+  return "night";
+}
+
+// --- Weather icons (WMO codes) ------------------------------------------------------------------
+
+function weatherKind(w) {
+  if (!w) return null;
+  const c = w.weather_code;
+  if (c !== null && c !== undefined) {
+    if (c >= 95) return "storm";
+    if ((c >= 71 && c <= 77) || c === 85 || c === 86) return "snow";
+    if (c >= 51) return "rain";
+    if (c === 45 || c === 48) return "fog";
+    if (c === 3) return "cloud";
+    if (c === 2) return "partly";
+    return "sun";
+  }
+  return { sunny: "sun", cloudy: "cloud", rainy: "rain" }[w.condition] || null;
+}
+
+const KIND_LABELS = { sun: "Sunny", partly: "Partly cloudy", cloud: "Cloudy", fog: "Foggy", rain: "Rainy",
+  snow: "Snowy", storm: "Stormy" };
+
+// Draws a small icon into a 24x24 box at (x, y) inside `parent` (an SVG element).
+function drawWeatherIcon(parent, kind, x, y, size = 24) {
+  const g = svgEl("g", { transform: `translate(${x},${y}) scale(${size / 24})`, "aria-hidden": "true" });
+  const sun = (cx, cy, r) => {
+    g.append(svgEl("circle", { cx, cy, r, fill: "#f4c430", stroke: HONEY, "stroke-width": 1.5 }));
+  };
+  const cloud = (dx = 0, dy = 0, fill = "#dfe6ee") => {
+    g.append(svgEl("path", { d: `M${6 + dx} ${18 + dy}h11a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.6 1.2A3.5 3.5 0 0 0 ${6 + dx} ${18 + dy}z`,
+      fill, stroke: "#7d8a99", "stroke-width": 1.4, "stroke-linejoin": "round" }));
+  };
+  if (kind === "sun") {
+    sun(12, 12, 5);
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      g.append(svgEl("line", { x1: 12 + Math.cos(a) * 7.5, y1: 12 + Math.sin(a) * 7.5, x2: 12 + Math.cos(a) * 10,
+        y2: 12 + Math.sin(a) * 10, stroke: HONEY, "stroke-width": 1.6, "stroke-linecap": "round" }));
+    }
+  } else if (kind === "partly") {
+    sun(9, 9, 4.5);
+    cloud(1, 1, "#f1f4f7");
+  } else if (kind === "cloud" || kind === "fog") {
+    cloud(0, -2);
+    if (kind === "fog") {
+      for (const yy of [20, 23]) g.append(svgEl("line", { x1: 5, x2: 19, y1: yy, y2: yy, stroke: "#7d8a99", "stroke-width": 1.4, "stroke-linecap": "round" }));
+    }
+  } else if (kind === "rain" || kind === "storm" || kind === "snow") {
+    cloud(0, -4);
+    if (kind === "storm") {
+      g.append(svgEl("path", { d: "M12 15l-2.5 4.5h3L11 24", fill: "none", stroke: HONEY, "stroke-width": 1.8, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    } else {
+      for (const xx of [8, 12, 16]) {
+        if (kind === "snow") g.append(svgEl("circle", { cx: xx, cy: 19 + (xx % 8 ? 2 : 0), r: 1.3, fill: "#7d8a99" }));
+        else g.append(svgEl("line", { x1: xx, y1: 17, x2: xx - 1.5, y2: 21.5, stroke: BLUE, "stroke-width": 1.6, "stroke-linecap": "round" }));
+      }
+    }
+  }
+  parent.append(g);
+  return g;
+}
+
+function weatherIconSvg(kind, size) {
+  const svg = svgEl("svg", { width: size, height: size, viewBox: "0 0 24 24", "aria-hidden": "true", class: "dash-wx-icon" });
+  drawWeatherIcon(svg, kind, 0, 0, 24);
+  return svg;
+}
+
+// A tooltip shared by the charts: positioned inside the chart box (same as Insights).
+function tooltip(box) {
+  const tip = el("div", "chart__tip");
+  tip.hidden = true;
+  box.append(tip);
+  return {
+    show(x, y, nodes) {
+      tip.replaceChildren(...nodes);
+      tip.hidden = false;
+      const w = tip.offsetWidth;
+      const left = Math.min(Math.max(x - w / 2, 0), box.clientWidth - w);
+      tip.style.left = `${left}px`;
+      tip.style.top = `${Math.max(y - tip.offsetHeight - 12, 0)}px`;
+    },
+    hide() { tip.hidden = true; },
+  };
+}
+
+function tipLine(color, label, value) {
+  const row = el("div", "chart__tip-row");
+  if (color) {
+    const key = el("span", "key");
+    key.style.background = color;
+    row.append(key);
+  }
+  row.append(el("span", "", label), el("strong", "", value));
+  return row;
+}
+
+// --- Greeting and today -------------------------------------------------------------------------
+
+function renderHello() {
+  const hour = new Date().getHours();
+  const greeting = hour >= 4 && hour < 12 ? "Good morning" : hour >= 12 && hour < 18 ? "Good afternoon" : "Good evening";
+  $("hello-heading").textContent = greeting;
+  $("hello-date").textContent = dayLabel(data.today.date, { weekday: "long", day: "numeric", month: "long" });
+
+  const now = currentSlot();
+  const slots = data.today.slots;
+  $("today-slots").replaceChildren(...SLOTS.map((s) => {
+    const mood = slots[s.key];
+    const li = el("li", `dash-slot${mood ? " dash-slot--done" : ""}${s.key === now ? " dash-slot--now" : ""}`);
+    const dot = el("span", "dash-slot__dot");
+    if (mood) dot.append(face(mood, 40, "dash-slot__face"));
+    li.append(dot, el("span", "dash-slot__label", s.label));
+    li.append(el("span", "visually-hidden", mood ? `: done, ${MOOD_WORDS[mood]}` : ": not yet"));
+    return li;
+  }));
+
+  const done = data.today.done;
+  const btn = $("checkin-btn");
+  btn.href = done === 3 || slots[now] ? "/today" : `/today#slot-${now}`;
+  let text;
+  if (done === 3) {
+    text = "All three check-ins done today. Lovely work, little bee.";
+    btn.textContent = "See today";
+    btn.classList.remove("btn--honey");
+  } else if (slots[now]) {
+    text = `${done} of 3 check-ins done today. Your ${now} one is in.`;
+    btn.textContent = "Open today";
+  } else {
+    text = done ? `${done} of 3 check-ins done today.` : "No check-ins yet today.";
+    btn.textContent = `Check in for the ${now === "night" ? "night" : now}`;
+  }
+  $("today-status").textContent = text;
+}
+
+// --- % changes ----------------------------------------------------------------------------------
+
+function changeTile(title, ch, describe) {
+  const tile = el("div", "card dash-change");
+  tile.append(el("p", "dash-change__label", title));
+  if (!ch || ch.pct === null || ch.pct === undefined) {
+    tile.classList.add("dash-change--none");
+    tile.append(el("p", "dash-change__value", "–"), el("p", "dash-change__note", describe(null)));
+    return tile;
+  }
+  const dir = ch.pct > 0.05 ? "up" : ch.pct < -0.05 ? "down" : "flat";
+  tile.classList.add(`dash-change--${dir}`);
+  const value = el("p", "dash-change__value");
+  const arrow = el("span", "dash-change__arrow", dir === "up" ? "▲" : dir === "down" ? "▼" : "▶");
+  arrow.setAttribute("aria-hidden", "true");
+  const word = dir === "up" ? "up" : dir === "down" ? "down" : "no change,";
+  value.append(arrow, el("span", "visually-hidden", `${word} `), `${dir === "flat" ? "" : ch.pct > 0 ? "+" : "−"}${Math.abs(ch.pct).toFixed(0)}%`);
+  tile.append(value, el("p", "dash-change__note", describe(ch)));
+  return tile;
+}
+
+function renderChanges() {
+  const { day, week } = data.change;
+  const dayTile = changeTile(day && day.latest.date === data.today.date ? "Today vs your last day" : "Your latest day vs the one before", day, (ch) => {
+    if (!ch) return "Check in on two different days to compare them.";
+    return `${fmt1(ch.latest.average)} on ${dayLabel(ch.latest.date)}, ${ch.diff >= 0 ? "from" : "down from"} ${fmt1(ch.previous.average)} on ${dayLabel(ch.previous.date)}.`;
+  });
+  const weekTile = changeTile("Last 7 days vs the 7 before", week, (ch) => {
+    if (!ch) {
+      if (!week.this_week.days) return "No check-ins in the last 7 days yet.";
+      return "Nothing in the 7 days before to compare with yet.";
+    }
+    return `Average ${fmt1(ch.this_week.average)} over ${plural(ch.this_week.days, "day")}, against ${fmt1(ch.last_week.average)} over ${plural(ch.last_week.days, "day")}.`;
+  });
+  $("dash-changes").replaceChildren(dayTile, weekTile);
+}
+
+// --- Trend chart with a weather strip under it -------------------------------------------------
+
+function renderLegend() {
+  const items = [
+    ["Each day", HONEY, "dash-legend__key--dot"],
+    ["7-day average", CHARCOAL, "dash-legend__key--line"],
+  ];
+  $("trend-legend").replaceChildren(...items.map(([label, color, cls]) => {
+    const item = el("span", "dash-legend__item");
+    const key = el("span", `dash-legend__key ${cls}`);
+    key.style.background = color;
+    item.append(key, el("span", "", label));
+    return item;
+  }));
+}
+
+function chartGeometry(box) {
+  const width = box.clientWidth || 600;
+  const m = { top: 12, right: 14, bottom: 26, left: 34 };
+  const n = data.trend.length;
+  const iw = width - m.left - m.right;
+  const x = (i) => m.left + (n === 1 ? iw / 2 : (i / (n - 1)) * iw);
+  return { width, m, iw, x, n };
+}
+
+function renderTrend() {
+  const box = $("trend-chart");
+  box.replaceChildren();
+  const { width, m, iw, x, n } = chartGeometry(box);
+  const height = width < 500 ? 210 : 250;
+  const ih = height - m.top - m.bottom;
+  const y = (v) => m.top + ((5 - v) / 4) * ih;
+  const trend = data.trend;
+
+  const svg = svgEl("svg", { width, height, viewBox: `0 0 ${width} ${height}`, role: "img",
+    "aria-label": `Mood from ${dayLabel(data.range.start)} to ${dayLabel(data.range.end)}: each day's average and the 7-day average.` });
+  for (let v = 1; v <= 5; v++) {
+    svg.append(svgEl("line", { x1: m.left, x2: width - m.right, y1: y(v), y2: y(v), class: "chart__grid" }));
+    svg.append(svgEl("image", { href: `/img/${FACES[v]}.png`, x: 4, y: y(v) - 10, width: 20, height: 20 }));
+  }
+  const ticks = data.range.days === 7 ? 6 : width < 500 ? 3 : 5;
+  for (let i = 0; i <= ticks; i++) {
+    const idx = Math.round(((n - 1) * i) / ticks);
+    const text = svgEl("text", { x: x(idx), y: height - 6, class: "chart__tick",
+      "text-anchor": i === 0 ? "start" : i === ticks ? "end" : "middle" });
+    text.textContent = dayLabel(trend[idx].date, data.range.days === 7 ? { weekday: "short" } : { day: "numeric", month: "short" });
+    svg.append(text);
+  }
+
+  // Daily averages: a thin honey line through logged days, with a dot on each.
+  let path = "";
+  let prev = -2;
+  trend.forEach((d, i) => {
+    if (d.average === null) return;
+    path += `${i - prev > 1 ? "M" : "L"}${x(i).toFixed(1)},${y(d.average).toFixed(1)}`;
+    prev = i;
+  });
+  if (path) svg.append(svgEl("path", { d: path, fill: "none", stroke: HONEY, "stroke-width": 1.5, opacity: 0.55, "stroke-linejoin": "round" }));
+  // 7-day moving average: the thick charcoal line.
+  let mpath = "";
+  prev = -2;
+  trend.forEach((d, i) => {
+    if (d.moving === null) return;
+    mpath += `${i - prev > 1 ? "M" : "L"}${x(i).toFixed(1)},${y(d.moving).toFixed(1)}`;
+    prev = i;
+  });
+  if (mpath) svg.append(svgEl("path", { d: mpath, fill: "none", stroke: CHARCOAL, "stroke-width": 2.5, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+  const r = n > 45 ? 2.5 : 4;
+  trend.forEach((d, i) => {
+    if (d.average !== null) svg.append(svgEl("circle", { cx: x(i), cy: y(d.average), r, fill: HONEY, class: "chart__ring" }));
+  });
+
+  const cross = svgEl("line", { y1: m.top, y2: m.top + ih, class: "chart__cross", visibility: "hidden" });
+  svg.append(cross);
+  const hit = svgEl("rect", { x: m.left - 6, y: 0, width: iw + 12, height: m.top + ih, fill: "transparent" });
+  svg.append(hit);
+  box.append(svg);
+  const tip = tooltip(box);
+  function move(event) {
+    const rect = svg.getBoundingClientRect();
+    const px = event.clientX - rect.left;
+    const i = Math.max(0, Math.min(n - 1, Math.round(n === 1 ? 0 : ((px - m.left) / iw) * (n - 1))));
+    const d = trend[i];
+    cross.setAttribute("x1", x(i));
+    cross.setAttribute("x2", x(i));
+    cross.setAttribute("visibility", "visible");
+    const rows = [el("div", "chart__tip-title", dayLabel(d.date))];
+    rows.push(tipLine(HONEY, "That day", d.average === null ? "no check-in" : `${fmt1(d.average)} ${moodWord(d.average)}`));
+    if (d.moving !== null) rows.push(tipLine(CHARCOAL, "7-day average", fmt1(d.moving)));
+    if (d.weather) {
+      const kind = weatherKind(d.weather);
+      const temp = d.weather.temp_high_c === null ? "" : `${Math.round(d.weather.temp_high_c)}°C`;
+      rows.push(tipLine(null, KIND_LABELS[kind] || "Weather", temp || "–"));
+    }
+    tip.show(x(i), y(d.average ?? d.moving ?? 3), rows);
+  }
+  hit.addEventListener("pointermove", move);
+  hit.addEventListener("pointerdown", move);
+  hit.addEventListener("pointerleave", () => { tip.hide(); cross.setAttribute("visibility", "hidden"); });
+}
+
+function renderWeatherStrip() {
+  const box = $("weather-strip");
+  box.replaceChildren();
+  const w = data.weather;
+  if (!w.has_location) return;
+  const days = data.trend.filter((d) => d.weather);
+  if (!days.length) return;
+  const { width, m, iw, x, n } = chartGeometry($("trend-chart"));
+  const temps = days.map((d) => d.weather.temp_high_c).filter((t) => t !== null);
+  const showIcons = n <= 31 && iw / n >= 14;
+  const iconSize = Math.min(22, Math.max(14, iw / n - 2));
+  const lineTop = (showIcons ? iconSize + 10 : 0) + 14;  // room for the warmest label above the line
+  const lineH = 34;
+  const height = lineTop + lineH + 14;
+  const svg = svgEl("svg", { width, height, viewBox: `0 0 ${width} ${height}`, role: "img",
+    "aria-label": `Weather near ${w.place_name || "you"}: ${showIcons ? "the kind of day and " : ""}the warmest temperature of each day.` });
+  const label = svgEl("text", { x: 2, y: lineTop + lineH / 2 + 4, class: "chart__tick" });
+  label.textContent = "°C";
+  svg.append(label);
+  if (showIcons) {
+    data.trend.forEach((d, i) => {
+      const kind = weatherKind(d.weather);
+      if (kind) drawWeatherIcon(svg, kind, x(i) - iconSize / 2, 2, iconSize);
+    });
+  }
+  if (temps.length) {
+    const lo = Math.min(...temps);
+    const hi = Math.max(...temps);
+    const ty = (t) => lineTop + (hi === lo ? lineH / 2 : ((hi - t) / (hi - lo)) * lineH);
+    let path = "";
+    let prev = -2;
+    data.trend.forEach((d, i) => {
+      const t = d.weather ? d.weather.temp_high_c : null;
+      if (t === null) return;
+      path += `${i - prev > 1 ? "M" : "L"}${x(i).toFixed(1)},${ty(t).toFixed(1)}`;
+      prev = i;
+    });
+    svg.append(svgEl("path", { d: path, fill: "none", stroke: "#f47230", "stroke-width": 1.8, "stroke-linejoin": "round" }));
+    const hiIdx = data.trend.findIndex((d) => d.weather && d.weather.temp_high_c === hi);
+    const loIdx = data.trend.findIndex((d) => d.weather && d.weather.temp_high_c === lo);
+    for (const [idx, t, dy] of [[hiIdx, hi, -3], [loIdx, lo, 11]]) {
+      if (idx < 0 || (idx === hiIdx && dy > 0 && hi === lo)) continue;
+      svg.append(svgEl("circle", { cx: x(idx), cy: ty(t), r: 2.5, fill: "#f47230" }));
+      const text = svgEl("text", { x: Math.min(Math.max(x(idx), m.left + 8), width - m.right - 8), y: ty(t) + dy,
+        class: "chart__tick", "text-anchor": "middle" });
+      text.textContent = `${Math.round(t)}°`;
+      svg.append(text);
+    }
+  }
+  const caption = el("p", "dash-strip__caption",
+    `Weather near ${w.place_name || "your area"}: ${showIcons ? "the kind of day, and " : ""}each day's warmest temperature.`);
+  box.append(svg, caption);
+}
+
+// --- Weather today -------------------------------------------------------------------------------
+
+function renderWeatherToday() {
+  const w = data.weather;
+  const body = $("weather-today");
+  body.replaceChildren();
+  if (!w.has_location) {
+    const p = el("div", "dash-callout");
+    p.append(el("p", "", "Set your town or city in Settings to see the local weather here, next to your mood. It's optional, and we only keep it rounded to about 1 km."));
+    const a = el("a", "btn btn--small", "Set my area");
+    a.href = "/settings";
+    p.append(a);
+    body.append(p);
+    return;
+  }
+  const t = w.today;
+  if (!t) {
+    body.append(el("p", "dash-muted", w.fetch_ok ? "No weather for today yet." : "The weather couldn't be loaded just now. It will fill in next time."));
+    return;
+  }
+  const kind = weatherKind(t);
+  const row = el("div", "dash-wx");
+  row.append(weatherIconSvg(kind, 56));
+  const text = el("div", "dash-wx__text");
+  text.append(el("p", "dash-wx__kind", KIND_LABELS[kind] || "Today"));
+  const temps = el("p", "dash-wx__temps");
+  if (t.temp_high_c !== null) temps.append(el("strong", "", `${Math.round(t.temp_high_c)}°C`));
+  if (t.temp_low_c !== null) temps.append(` · low ${Math.round(t.temp_low_c)}°C`);
+  text.append(temps);
+  if (t.precipitation_mm) text.append(el("p", "dash-muted", `${fmt1(t.precipitation_mm)} mm of rain`));
+  row.append(text);
+  body.append(row, el("p", "dash-basis", `Near ${w.place_name || "your area"}, from Open-Meteo.`));
+}
+
+// --- A few numbers ------------------------------------------------------------------------------
+
+function renderStats() {
+  const s = data.stats;
+  const items = [];
+  const stat = (label, value, note, mood) => {
+    const li = el("li", "dash-stat");
+    const v = el("p", "dash-stat__value");
+    if (mood) v.append(face(mood, 26));
+    v.append(value);
+    li.append(el("p", "dash-stat__label", label), v);
+    if (note) li.append(el("p", "dash-stat__note", note));
+    items.push(li);
+  };
+  const st = s.streak;
+  stat("Streak", plural(st.days, "day"),
+    st.days === 0 ? "Check in today to start one." : st.includes_today ? "in a row, today included" : "in a row. Check in today to keep it going!");
+  if (s.best_day) stat("Best day this month", dayLabel(s.best_day.date), `average ${fmt1(s.best_day.average)}`, s.best_day.average);
+  if (s.worst_day) stat("Hardest day this month", dayLabel(s.worst_day.date), `average ${fmt1(s.worst_day.average)}`, s.worst_day.average);
+  if (s.common_mood) {
+    const c = s.common_mood;
+    stat("Most common mood", c.name.replace(/^./, (ch) => ch.toUpperCase()),
+      `${c.count} of your ${plural(c.check_ins, "check-in")} in the last ${s.stats_days} days`, c.mood);
+  }
+  if (s.top_good_tag) {
+    const t = s.top_good_tag;
+    stat("Top tag on good days", t.name, `on ${t.days} of your ${plural(t.good_days, "good day")} (happy or great)`);
+  }
+  $("dash-stats").replaceChildren(...items);
+  $("stats-card").hidden = false;
+}
+
+// --- Loading ------------------------------------------------------------------------------------
+
+function renderCharts() {
+  renderTrend();
+  renderWeatherStrip();
+}
+
+async function load(days) {
+  errorBox.textContent = "";
+  try {
+    data = await api.get(`/dashboard?days=${days}`);
+  } catch (err) {
+    errorBox.textContent = err.message;
+    $("today-status").textContent = "";
+    return;
+  }
+  renderHello();
+  renderWeatherToday();
+  $("dash-empty").hidden = data.has_entries;
+  $("dash-content").hidden = !data.has_entries;
+  if (data.has_entries) {
+    renderChanges();
+    renderLegend();
+    renderCharts();
+    renderStats();
+  }
+  status.textContent = data.has_entries ? `Showing the last ${days} days.` : "No check-ins yet.";
+}
+
+for (const radio of document.querySelectorAll('input[name="range"]')) {
+  radio.addEventListener("change", () => load(Number(radio.value)));
+}
+
+let resizeTimer;
+let lastWidth = window.innerWidth;
+window.addEventListener("resize", () => {
+  if (window.innerWidth === lastWidth) return;
+  lastWidth = window.innerWidth;
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { if (data && data.has_entries) renderCharts(); }, 150);
+});
+
+await load(30);
