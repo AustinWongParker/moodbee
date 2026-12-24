@@ -2,6 +2,7 @@
 // /today shows today; /today?date=YYYY-MM-DD shows an earlier day (backfill).
 import { api } from "../api.js";
 import { session } from "../layout.js";
+import { isLateNight, slotAt } from "../slots.js";
 
 const SLOTS = [
   { key: "morning", label: "Morning", hint: "How did the day start?" },
@@ -79,11 +80,11 @@ function longDate(iso) {
   });
 }
 
-function currentSlot() {
-  const hour = new Date().getHours();
-  if (hour >= 4 && hour < 12) return "morning";
-  if (hour >= 12 && hour < 18) return "afternoon";
-  return "night";
+// The part of the day by the device's clock (see js/slots.js for the hours).
+const currentSlot = () => slotAt();
+// The day whose check-in is happening now: today, except from midnight to 3:59am, when it's still last night.
+function activeDay() {
+  return isLateNight() ? addDays(state.today, -1) : state.today;
 }
 
 function showError(message) { errorEl.textContent = message || ""; }
@@ -102,10 +103,14 @@ function draftFrom(entry) {
 
 function render() {
   const isToday = state.date === state.today;
-  $("today-heading").textContent = isToday ? "Today" : "Catching up";
-  $("today-date").textContent = isToday
-    ? `${longDate(state.date)}. Pick a face for each part of the day.`
-    : `${longDate(state.date)}. Filling in an earlier day.`;
+  const isActive = state.date === activeDay();   // the day whose check-in is happening now
+  const lastNight = isActive && !isToday;         // after midnight, before 4am
+  $("today-heading").textContent = lastNight ? "Tonight" : isToday ? "Today" : "Catching up";
+  $("today-date").textContent = lastNight
+    ? `${longDate(state.date)}. It's after midnight, so this is still that night's check-in.`
+    : isToday
+      ? `${longDate(state.date)}. Pick a face for each part of the day.`
+      : `${longDate(state.date)}. Filling in an earlier day.`;
   const input = $("day-input");
   input.value = state.date;
   input.max = state.today;
@@ -115,15 +120,16 @@ function render() {
   $("day-today").hidden = isToday;
 
   state.shownSlot = currentSlot();
-  slotsEl.replaceChildren(...SLOTS.map((s) => renderCard(s, isToday && s.key === state.shownSlot)));
+  slotsEl.replaceChildren(...SLOTS.map((s) => renderCard(s, isActive && s.key === state.shownSlot)));
 }
 
-// Open by default: on today, only the part of the day the device's clock is in; on an earlier day, all of them.
+// Open by default: on the day happening now, only the part of the day the device's clock is in (after midnight,
+// last night's Night card); on any other day, all of them.
 // A card being edited stays open, and the user's own open/fold choice wins until the day changes.
 function isOpen(slotKey) {
   if (state.open[slotKey] !== undefined) return state.open[slotKey];
   if (state.editing[slotKey] && state.entries[slotKey]) return true;
-  return state.date !== state.today || slotKey === currentSlot();
+  return state.date !== activeDay() || slotKey === currentSlot();
 }
 
 function toggle(slotKey) {
@@ -365,7 +371,7 @@ function renderAddTag(slot, draft) {
 // Redraw one card and put focus somewhere sensible.
 function rerender(slotKey, focusSelector) {
   const slot = SLOTS.find((s) => s.key === slotKey);
-  const isNow = state.date === state.today && slotKey === currentSlot();
+  const isNow = state.date === activeDay() && slotKey === currentSlot();
   $(`slot-${slotKey}`).replaceWith(renderCard(slot, isNow));
   if (focusSelector) document.querySelector(focusSelector)?.focus();
 }
@@ -451,6 +457,8 @@ async function load(date) {
     let target = date;
     if (target > state.today) target = state.today;
     if (target < state.earliest) target = state.earliest;
+    // No date asked for, between midnight and 3:59am: the check-in happening now is last night's.
+    if (date === LATEST && isLateNight()) target = addDays(state.today, -1);
     const data = target === date ? first : await api.get(`/entries?from=${target}&to=${target}`);
     state.date = target;
     state.entries = Object.fromEntries(data.entries.map((e) => [e.slot, e]));
@@ -465,6 +473,8 @@ async function load(date) {
     showError(e.message);
   }
 }
+
+const LATEST = "9999-12-31";  // "no date asked for": the server answers with today
 
 function requestedDate() {
   const d = new URLSearchParams(location.search).get("date");
@@ -484,7 +494,7 @@ $("day-today").addEventListener("click", (e) => { e.preventDefault(); go(state.t
 window.addEventListener("popstate", () => load(requestedDate() || state.today));
 
 // Without a date in the address, "today" comes from the server (the user's own time zone).
-await load(requestedDate() || "9999-12-31");
+await load(requestedDate() || LATEST);
 
 // Arriving from the dashboard with #slot-morning (etc.): the cards are drawn by script, so the browser
 // couldn't jump there itself. Scroll to that check-in and put the keyboard on its first face.
@@ -497,10 +507,13 @@ if (target) {
 // Follow the clock: when morning turns to afternoon (and so on) while the page is open, open the new part of
 // the day and fold the rest, unless the user is in the middle of filling one in.
 setInterval(() => {
-  if (state.date !== state.today || currentSlot() === state.shownSlot) return;
+  if (currentSlot() === state.shownSlot) return;
   const busy = SLOTS.some((s) => state.drafts[s.key] && (state.drafts[s.key].mood || state.drafts[s.key].note)
     || state.editing[s.key]);
   if (busy) return;
   state.open = {};
+  // At 4am last night's page gives way to the new day (only when no date was asked for).
+  if (!requestedDate() && state.date !== activeDay()) { load(LATEST); return; }
+  if (state.date !== activeDay()) return;
   render();
 }, 60 * 1000);

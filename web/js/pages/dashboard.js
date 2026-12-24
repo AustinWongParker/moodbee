@@ -2,6 +2,7 @@
 // in the same style as Insights (no chart library, no CDN). Data from GET /api/dashboard.
 import { api } from "../api.js";
 import { session } from "../layout.js";
+import { isLateNight, slotAt } from "../slots.js";
 
 await session;
 
@@ -58,12 +59,7 @@ function face(mood, size = 20, className = "dash-face") {
   return img;
 }
 
-function currentSlot() {  // same hours as the Today page
-  const hour = new Date().getHours();
-  if (hour >= 4 && hour < 12) return "morning";
-  if (hour >= 12 && hour < 18) return "afternoon";
-  return "night";
-}
+const currentSlot = () => slotAt();  // same hours as the Today page (js/slots.js)
 
 // --- Weather icons (WMO codes) ------------------------------------------------------------------
 
@@ -163,18 +159,20 @@ function tipLine(color, label, value) {
 // --- Greeting and today -------------------------------------------------------------------------
 
 function renderHello() {
-  const hour = new Date().getHours();
-  const greeting = hour >= 4 && hour < 12 ? "Good morning" : hour >= 12 && hour < 18 ? "Good afternoon" : "Good evening";
+  const greeting = { morning: "Good morning", afternoon: "Good afternoon", night: "Good evening" }[currentSlot()];
   $("hello-heading").textContent = greeting;
   $("hello-date").textContent = dayLabel(data.today.date, { weekday: "long", day: "numeric", month: "long" });
 
-  const now = currentSlot();
+  // After midnight (before 4am) the check-in happening now is last night's, which isn't one of today's three:
+  // no circle is "now", and the circles link to today's date explicitly.
+  const lateNight = isLateNight();
+  const now = lateNight ? null : currentSlot();
   const slots = data.today.slots;
   $("today-slots").replaceChildren(...SLOTS.map((s) => {
     const mood = slots[s.key];
     const li = el("li", `dash-slot${mood ? " dash-slot--done" : ""}${s.key === now ? " dash-slot--now" : ""}`);
     const link = el("a", "dash-slot__link");
-    link.href = `/today#slot-${s.key}`;
+    link.href = lateNight ? `/today?date=${data.today.date}#slot-${s.key}` : `/today#slot-${s.key}`;
     const dot = el("span", "dash-slot__dot");
     if (mood) {
       dot.append(face(mood, 40, "dash-slot__face"));
@@ -202,6 +200,12 @@ function renderHello() {
   } else {
     text = done ? `${done} of 3 check-ins done today.` : "No check-ins yet today.";
     btn.textContent = `Check in for the ${now === "night" ? "night" : now}`;
+  }
+  if (lateNight) {
+    // Today's page opens last night's Night card at this hour.
+    btn.href = "/today";
+    btn.textContent = "Check in for last night";
+    btn.classList.add("btn--honey");
   }
   $("today-status").textContent = text;
 }
