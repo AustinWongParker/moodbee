@@ -24,7 +24,6 @@ const SLOTS = [
   { key: "night", label: "Night" },
 ];
 const HONEY = "#c48a00";
-const CHARCOAL = "#1d1c1a";
 const BLUE = "#257de0";
 
 const $ = (id) => document.getElementById(id);
@@ -268,20 +267,6 @@ function renderChanges() {
 
 // --- Trend chart with a weather strip under it -------------------------------------------------
 
-function renderLegend() {
-  const items = [
-    ["Each day", HONEY, "dash-legend__key--dot"],
-    ["7-day average", CHARCOAL, "dash-legend__key--line"],
-  ];
-  $("trend-legend").replaceChildren(...items.map(([label, color, cls]) => {
-    const item = el("span", "dash-legend__item");
-    const key = el("span", `dash-legend__key ${cls}`);
-    key.style.background = color;
-    item.append(key, el("span", "", label));
-    return item;
-  }));
-}
-
 function chartGeometry(box) {
   const width = box.clientWidth || 600;
   const m = { top: 12, right: 14, bottom: 26, left: 34 };
@@ -301,7 +286,7 @@ function renderTrend() {
   const trend = data.trend;
 
   const svg = svgEl("svg", { width, height, viewBox: `0 0 ${width} ${height}`, role: "img",
-    "aria-label": `Mood from ${dayLabel(data.range.start)} to ${dayLabel(data.range.end)}: each day's average and the 7-day average.` });
+    "aria-label": `Mood from ${dayLabel(data.range.start)} to ${dayLabel(data.range.end)}: a line through each day's average.` });
   for (let v = 1; v <= 5; v++) {
     svg.append(svgEl("line", { x1: m.left, x2: width - m.right, y1: y(v), y2: y(v), class: "chart__grid" }));
     svg.append(svgEl("image", { href: `/img/${FACES[v]}.png`, x: 4, y: y(v) - 10, width: 20, height: 20 }));
@@ -315,28 +300,16 @@ function renderTrend() {
     svg.append(text);
   }
 
-  // Daily averages: a thin honey line through logged days, with a dot on each.
-  let path = "";
-  let prev = -2;
-  trend.forEach((d, i) => {
-    if (d.average === null) return;
-    path += `${i - prev > 1 ? "M" : "L"}${x(i).toFixed(1)},${y(d.average).toFixed(1)}`;
-    prev = i;
-  });
-  if (path) svg.append(svgEl("path", { d: path, fill: "none", stroke: HONEY, "stroke-width": 1.5, opacity: 0.55, "stroke-linejoin": "round" }));
-  // 7-day moving average: the thick charcoal line.
-  let mpath = "";
-  prev = -2;
-  trend.forEach((d, i) => {
-    if (d.moving === null) return;
-    mpath += `${i - prev > 1 ? "M" : "L"}${x(i).toFixed(1)},${y(d.moving).toFixed(1)}`;
-    prev = i;
-  });
-  if (mpath) svg.append(svgEl("path", { d: mpath, fill: "none", stroke: CHARCOAL, "stroke-width": 2.5, "stroke-linejoin": "round", "stroke-linecap": "round" }));
-  const r = n > 45 ? 2.5 : 4;
-  trend.forEach((d, i) => {
-    if (d.average !== null) svg.append(svgEl("circle", { cx: x(i), cy: y(d.average), r, fill: HONEY, class: "chart__ring" }));
-  });
+  // One smooth line through each logged day's average, joining across days with no check-in.
+  const pts = [];
+  trend.forEach((d, i) => { if (d.average !== null) pts.push([x(i), y(d.average)]); });
+  if (pts.length === 1) svg.append(svgEl("circle", { cx: pts[0][0], cy: pts[0][1], r: 3.5, fill: HONEY }));
+  else if (pts.length) {
+    svg.append(svgEl("path", { d: smoothPath(pts), fill: "none", stroke: HONEY, "stroke-width": 3,
+      "stroke-linejoin": "round", "stroke-linecap": "round" }));
+  }
+  const marker = svgEl("circle", { r: 4.5, fill: HONEY, class: "chart__ring", visibility: "hidden" });
+  svg.append(marker);
 
   const cross = svgEl("line", { y1: m.top, y2: m.top + ih, class: "chart__cross", visibility: "hidden" });
   svg.append(cross);
@@ -354,17 +327,55 @@ function renderTrend() {
     cross.setAttribute("visibility", "visible");
     const rows = [el("div", "chart__tip-title", dayLabel(d.date))];
     rows.push(tipLine(HONEY, "That day", d.average === null ? "no check-in" : `${fmt1(d.average)} ${moodWord(d.average)}`));
-    if (d.moving !== null) rows.push(tipLine(CHARCOAL, "7-day average", fmt1(d.moving)));
     if (d.weather) {
       const kind = weatherKind(d.weather);
       const temp = d.weather.temp_high_c === null ? "" : bothTemps(d.weather.temp_high_c);
       rows.push(tipLine(null, KIND_LABELS[kind] || "Weather", temp || "–"));
     }
-    tip.show(x(i), y(d.average ?? d.moving ?? 3), rows);
+    if (d.average !== null) {
+      marker.setAttribute("cx", x(i));
+      marker.setAttribute("cy", y(d.average));
+      marker.setAttribute("visibility", "visible");
+    } else marker.setAttribute("visibility", "hidden");
+    tip.show(x(i), y(d.average ?? 3), rows);
   }
   hit.addEventListener("pointermove", move);
   hit.addEventListener("pointerdown", move);
-  hit.addEventListener("pointerleave", () => { tip.hide(); cross.setAttribute("visibility", "hidden"); });
+  hit.addEventListener("pointerleave", () => {
+    tip.hide();
+    cross.setAttribute("visibility", "hidden");
+    marker.setAttribute("visibility", "hidden");
+  });
+}
+
+// A smooth curve through every point (monotone cubic, Fritsch-Carlson): it bends into each point without
+// overshooting, so the line never goes above "great" or below "mad" between days.
+function smoothPath(pts) {
+  const n = pts.length;
+  const dx = [];
+  const slope = [];
+  for (let i = 0; i < n - 1; i++) {
+    dx.push(pts[i + 1][0] - pts[i][0]);
+    slope.push((pts[i + 1][1] - pts[i][1]) / dx[i]);
+  }
+  const t = [slope[0]];
+  for (let i = 1; i < n - 1; i++) {
+    if (slope[i - 1] * slope[i] <= 0) t.push(0);
+    else {
+      const w1 = 2 * dx[i] + dx[i - 1];
+      const w2 = dx[i] + 2 * dx[i - 1];
+      t.push((w1 + w2) / (w1 / slope[i - 1] + w2 / slope[i]));
+    }
+  }
+  t.push(slope[n - 2]);
+  let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const h = dx[i] / 3;
+    d += `C${(pts[i][0] + h).toFixed(1)},${(pts[i][1] + t[i] * h).toFixed(1)} `
+      + `${(pts[i + 1][0] - h).toFixed(1)},${(pts[i + 1][1] - t[i + 1] * h).toFixed(1)} `
+      + `${pts[i + 1][0].toFixed(1)},${pts[i + 1][1].toFixed(1)}`;
+  }
+  return d;
 }
 
 // Mood and the weather: average mood by kind of day and by how warm it was, over the chosen range. Groups are
@@ -590,7 +601,6 @@ async function load(days) {
   $("dash-content").hidden = !data.has_entries;
   if (data.has_entries) {
     renderChanges();
-    renderLegend();
     renderCharts();
     renderStats();
   }
