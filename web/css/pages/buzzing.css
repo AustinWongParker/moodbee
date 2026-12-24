@@ -79,6 +79,100 @@
 .buzz-list__items .buzz-pop__text { padding-right: 0; }
 .buzz-list__more { margin: .5rem 0 0; color: var(--muted); font-size: .85rem; }
 
+/* Heat: honeycomb cells from pale honey (quiet) to deep amber (buzzing). Fill and stroke as classes so the
+   palette lives here. */
+.buzz-heat { stroke: var(--charcoal-900); stroke-opacity: .35; fill-opacity: .6; }
+.buzz-heat--1, .buzz-heat-swatch--1 { fill: #f8d55a; background: #f8d55a; }
+.buzz-heat--2, .buzz-heat-swatch--2 { fill: #f0b323; background: #f0b323; }
+.buzz-heat--3, .buzz-heat-swatch--3 { fill: #e08e0b; background: #e08e0b; }
+.buzz-heat--4, .buzz-heat-swatch--4 { fill: #c46a00; background: #c46a00; }
+.buzz-heat--5, .buzz-heat-swatch--5 { fill: #8f3f00; background: #8f3f00; }
+
+.buzz-heatctl {
+  background: var(--surface); border: 2px solid var(--charcoal-900); border-radius: var(--radius-sm);
+  padding: .4rem .6rem; font-size: .8rem; max-width: 14rem; color: var(--charcoal-900);
+}
+.buzz-heatctl__toggle { display: flex; align-items: center; gap: .45rem; font-weight: 750; font-size: .9rem; cursor: pointer; }
+.buzz-heatctl__toggle input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--charcoal-900); }
+.buzz-heatctl__toggle input:focus-visible { box-shadow: var(--focus); }
+.buzz-heatctl__key { display: flex; align-items: center; gap: 2px; margin-top: .3rem; color: var(--muted); }
+.buzz-heatctl__key span:first-child { margin-right: .3rem; }
+.buzz-heatctl__key span:last-child { margin-left: .3rem; }
+.buzz-heat-swatch {
+  display: inline-block; width: 1.1rem; height: .95rem;
+  clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%);
+}
+.buzz-heatctl__note { margin: .25rem 0 0; color: var(--muted); font-size: .72rem; line-height: 1.3; }
+.buzz-map.has-popup .buzz-heatctl { visibility: hidden; }
+.buzz-heatctl.is-off .buzz-heatctl__key, .buzz-heatctl.is-off .buzz-heatctl__note { display: none; }
+
+/* Hives: a straw skep with the number of bees, sitting above the faces. Opening one wiggles it and lets two
+   bees out. */
+.buzz-hive { position: relative; cursor: pointer; background: none; border: 0; }
+.buzz-hive img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 2px 3px rgb(29 28 26 / 30%));
+                 transform-origin: 50% 90%; transition: transform .15s ease; }
+.buzz-hive:hover img { transform: scale(1.08); }
+.buzz-hive__count {
+  position: absolute; top: -4px; right: -8px; min-width: 1.5rem; padding: 0 .35rem; border-radius: 999px;
+  background: var(--charcoal-900); color: var(--honey-500); font-size: .75rem; line-height: 1.4rem;
+  text-align: center; box-shadow: 0 0 0 2px var(--surface);
+}
+.buzz-hive__bee {
+  position: absolute; left: 50%; top: 70%; width: 9px; height: 7px; margin-left: -4px; border-radius: 50%;
+  background: repeating-linear-gradient(90deg, var(--honey-500) 0 3px, var(--charcoal-900) 3px 5px);
+  box-shadow: 0 0 0 1px var(--charcoal-900); opacity: 0; pointer-events: none;
+}
+.buzz-hive:focus-visible { outline: 3px solid var(--charcoal-900); outline-offset: 4px; border-radius: var(--radius-sm); }
+.buzz-hive.is-open img { animation: buzz-hive-wiggle .55s ease; }
+.buzz-hive.is-open .buzz-hive__bee { animation: buzz-bee-out 1.1s ease-out forwards; }
+.buzz-hive.is-open .buzz-hive__bee + .buzz-hive__bee { animation-name: buzz-bee-out-2; animation-delay: .12s; }
+@keyframes buzz-hive-wiggle {
+  0%, 100% { transform: rotate(0) scale(1); }
+  25% { transform: rotate(-7deg) scale(1.1); }
+  50% { transform: rotate(6deg) scale(1.1); }
+  75% { transform: rotate(-3deg) scale(1.05); }
+}
+@keyframes buzz-bee-out {
+  0% { opacity: 1; transform: translate(0, 0); }
+  60% { opacity: 1; transform: translate(-22px, -30px); }
+  100% { opacity: 0; transform: translate(-34px, -44px); }
+}
+@keyframes buzz-bee-out-2 {
+  0% { opacity: 1; transform: translate(0, 0); }
+  60% { opacity: 1; transform: translate(24px, -26px); }
+  100% { opacity: 0; transform: translate(38px, -40px); }
+}
+.buzz-popup--hive .leaflet-popup-content-wrapper { animation: buzz-hive-pop .22s ease-out; transform-origin: 50% 100%; }
+@keyframes buzz-hive-pop { from { opacity: 0; transform: scale(.85) translateY(8px); } }
+@media (prefers-reduced-motion: reduce) {
+  .buzz-hive.is-open img, .buzz-hive.is-open .buzz-hive__bee, .buzz-popup--hive .leaflet-popup-content-wrapper { animation: none; }
+  .buzz-hive img { transition: none; }
+}
+
+.buzz-hivepop { padding-right: .4rem; }  /* clear of an overlay scrollbar on phones */
+.buzz-hivepop__head { display: flex; align-items: center; gap: .6rem; padding-right: 1.2rem; }
+.buzz-hivepop__icon { flex: none; }
+.buzz-hivepop p { margin: 0; }
+.buzz-hivepop__title { font-weight: 800; font-size: 1.05rem; line-height: 1.25; }
+.buzz-hivepop__bees { color: var(--amber-800); font-weight: 700; }
+.buzz-hivepop__avg { display: flex; align-items: center; gap: .6rem; margin: .7rem 0 .5rem; }
+.buzz-hivepop__muted { color: var(--muted); font-size: .85rem; }
+.buzz-hivepop__sub { margin-top: .75rem !important; margin-bottom: .4rem !important; font-weight: 750; }
+.buzz-hivepop__sim { margin-top: .6rem !important; }
+.buzz-hivepop__more { margin-top: .75rem; width: 100%; }
+.buzz-mix__bar { display: flex; height: .75rem; border-radius: 999px; overflow: hidden; border: 1.5px solid var(--charcoal-900); }
+/* The faces' own colours, so the bar reads with the key under it. */
+.buzz-mix__seg--5 { background: #5cb85c; }
+.buzz-mix__seg--4 { background: #b5d334; }
+.buzz-mix__seg--3 { background: #f6b62b; }
+.buzz-mix__seg--2 { background: #f07a3a; }
+.buzz-mix__seg--1 { background: #e0413a; }
+.buzz-mix__seg + .buzz-mix__seg { border-left: 1.5px solid var(--charcoal-900); }
+.buzz-mix__key { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem .4rem; list-style: none;
+                 margin: .35rem 0 0; padding: 0; font-size: .75rem; color: var(--muted); }
+.buzz-mix__key li { display: inline-flex; align-items: center; gap: .15rem; }
+.buzz-mix__key img { width: 18px; height: 18px; }
+
 /* Below the map */
 .buzz-foot { margin-top: .75rem; }
 .buzz-summary { font-weight: 700; margin-bottom: .25rem; }
@@ -99,8 +193,11 @@
   .buzz-switch { flex: 1 1 auto; }
   .buzz-switch label { flex: 1 1 0; text-align: center; }
   .buzz-map { height: 62vh; height: 62dvh; }
+  .buzz-heatctl__note { display: none; }
+  .buzz-map.has-popup .leaflet-control-zoom { visibility: hidden; }
 }
 @media (pointer: coarse), (max-width: 47.99rem) {
+  .buzz-heatctl__toggle { min-height: 2.25rem; }
   .buzz-switch span { min-height: 2.75rem; display: flex; align-items: center; justify-content: center; }
   .buzz-map .leaflet-control-zoom a { width: 2.75rem; height: 2.75rem; line-height: 2.7rem; }
 }
