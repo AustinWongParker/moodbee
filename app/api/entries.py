@@ -1,14 +1,16 @@
 """Mood entries: one per user, date and slot (morning | afternoon | night).
 
 GET    /api/entries?from=YYYY-MM-DD&to=YYYY-MM-DD   entries in that range (both ends included, at most 400 days)
-POST   /api/entries     {date, slot, mood, note?, tag_ids?}  saves the entry for that date + slot (creates or replaces)
+POST   /api/entries     {date, slot, mood, note?, tag_ids?, is_public?}  saves the entry for that date + slot
+                        (creates or replaces; is_public left out keeps the saved value, false for a new entry)
 GET    /api/entries/<id>
-PATCH  /api/entries/<id>  {mood?, note?, tag_ids?}
+PATCH  /api/entries/<id>  {mood?, note?, tag_ids?, is_public?}
 DELETE /api/entries/<id>
 
 Rules: mood 1-5, note up to 2000 characters, dates not in the future by the user's own time zone and at most
 BACKFILL_DAYS back, tag ids must be the user's own (archived tags only if the entry already has them).
-Another user's ids give 404. Responses also carry `today`, the user's local date.
+is_public must be true or false. Another user's ids give 404. Responses also carry `today`, the user's local date;
+the list also carries `last_is_public`, the choice on the user's most recently saved check-in (false if none).
 """
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -78,6 +80,12 @@ def parse_note(value) -> str:
     return note
 
 
+def parse_public(value) -> bool:
+    if not isinstance(value, bool):
+        raise Invalid("is_public must be true or false.")
+    return value
+
+
 def parse_tags(value, user, entry: MoodEntry | None) -> list[Tag]:
     if value is None:
         return []
@@ -106,6 +114,7 @@ def entry_json(entry: MoodEntry) -> dict:
         "mood": entry.mood,
         "note": entry.note,
         "tags": [t.to_dict() for t in sorted(entry.tags, key=lambda t: (t.category, t.name.lower()))],
+        "is_public": entry.is_public,
         "updated_at": entry.updated_at.isoformat() + "Z",
     }
 
@@ -147,9 +156,14 @@ def list_entries():
     ).scalars().all()
     order = {s: i for i, s in enumerate(SLOTS)}
     entries.sort(key=lambda e: (e.date, order[e.slot]))
+    last = db.session.execute(
+        db.select(MoodEntry.is_public).where(MoodEntry.user_id == user.id)
+        .order_by(MoodEntry.updated_at.desc(), MoodEntry.id.desc()).limit(1)
+    ).scalar_one_or_none()
     return jsonify(
         entries=[entry_json(e) for e in entries],
         today=today.isoformat(),
+        last_is_public=bool(last),
         earliest=(today - timedelta(days=BACKFILL_DAYS)).isoformat(),
     )
 
@@ -167,6 +181,7 @@ def save_entry():
         raise Invalid("slot must be morning, afternoon or night.")
     mood = parse_mood(data.get("mood"))
     note = parse_note(data.get("note"))
+    public = parse_public(data["is_public"]) if "is_public" in data else None
 
     entry = db.session.execute(
         db.select(MoodEntry).where(MoodEntry.user_id == user.id, MoodEntry.date == day, MoodEntry.slot == slot)
@@ -174,10 +189,12 @@ def save_entry():
     tags = parse_tags(data.get("tag_ids"), user, entry)
     created = entry is None
     if created:
-        entry = MoodEntry(user_id=user.id, date=day, slot=slot, mood=mood, note=note)
+        entry = MoodEntry(user_id=user.id, date=day, slot=slot, mood=mood, note=note, is_public=bool(public))
         db.session.add(entry)
     else:
         entry.mood, entry.note = mood, note
+        if public is not None:
+            entry.is_public = public
         entry.updated_at = utcnow()
     entry.tags = tags
     db.session.commit()
@@ -208,6 +225,8 @@ def update_entry(entry_id):
         entry.note = parse_note(data["note"])
     if "tag_ids" in data:
         entry.tags = parse_tags(data["tag_ids"], current_user(), entry)
+    if "is_public" in data:
+        entry.is_public = parse_public(data["is_public"])
     entry.updated_at = utcnow()
     db.session.commit()
     return jsonify(entry=entry_json(entry))
