@@ -27,6 +27,29 @@
 }
 .slot__toggle-icon svg { width: 1.4rem; height: 1.4rem; }
 .slot--now .slot__toggle-icon { background: var(--honey-500); border-color: var(--charcoal-900); color: var(--charcoal-900); }
+
+/* Done: the icon fills with honey, glows, and gets a green tick; a "Done" pill sits by the name */
+.slot__toggle-icon { position: relative; }
+.slot__toggle-icon--done,
+.slot--now .slot__toggle-icon--done {
+  background: var(--honey-500); border-color: var(--amber-600); color: var(--charcoal-900);
+  box-shadow: 0 0 0 4px rgb(244 196 48 / 35%), 0 0 14px 4px rgb(244 196 48 / 55%);
+  animation: slot-glow 2.6s ease-in-out infinite;
+}
+.slot__tick {
+  position: absolute; right: -6px; bottom: -6px; width: 1.25rem; height: 1.25rem; border-radius: 50%;
+  display: grid; place-items: center; background: var(--success); color: #fff; border: 2px solid var(--surface);
+}
+.slot__tick svg { width: .8rem; height: .8rem; stroke-width: 3.5; }
+.slot__done {
+  padding: .1rem .55rem; border-radius: 999px; font-size: .78rem; font-weight: 800;
+  background: #e3f3d8; color: var(--success); border: 1.5px solid #9fd07f;
+}
+.slot--saved { border-left: 6px solid var(--honey-500); }
+@keyframes slot-glow {
+  50% { box-shadow: 0 0 0 5px rgb(244 196 48 / 25%), 0 0 22px 7px rgb(244 196 48 / 45%); }
+}
+@media (prefers-reduced-motion: reduce) { .slot__toggle-icon--done { animation: none; } }
 .slot__toggle-label { font-size: 1.35rem; font-weight: 800; }
 .slot__toggle-status {
   margin-left: auto; display: inline-flex; align-items: center; gap: .35rem;

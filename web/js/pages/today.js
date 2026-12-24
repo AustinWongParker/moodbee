@@ -15,6 +15,13 @@ const SLOT_ICON = {
   afternoon: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M3 12h2M19 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   night: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
 };
+// The slot's icon; once that check-in is saved it glows and gets a tick, so "done" shows at a glance.
+const TICK = '<path d="M5 12.5l4.5 4.5L19 7.5"/>';
+function doneIcon(slotKey, done) {
+  const icon = svgIcon(SLOT_ICON[slotKey], `slot__toggle-icon${done ? " slot__toggle-icon--done" : ""}`);
+  if (done) icon.append(svgIcon(TICK, "slot__tick"));
+  return icon;
+}
 function svgIcon(paths, className) {
   const span = document.createElement("span");
   span.className = className;
@@ -158,8 +165,9 @@ function renderCard(slot, isNow) {
     class: "slot__toggle", type: "button", id: `slot-${slot.key}-toggle`,
     "aria-expanded": open ? "true" : "false", "aria-controls": bodyId, onclick: () => toggle(slot.key),
   },
-    svgIcon(SLOT_ICON[slot.key], "slot__toggle-icon"),
+    doneIcon(slot.key, Boolean(entry)),
     h("span", { class: "slot__toggle-label", text: slot.label }),
+    entry ? h("span", { class: "slot__done", text: "Done" }) : null,
     isNow ? h("span", { class: "slot__now", text: "Now" }) : null,
     entry?.is_public && !editing
       ? h("span", { class: "slot__public", title: "Shared with the busy bees" }, "Public",
