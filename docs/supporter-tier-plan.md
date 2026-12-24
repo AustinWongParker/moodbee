@@ -87,17 +87,15 @@ Read from `main` and `UAT` on 2026-12-23:
 
 | # | Perk | Builds on | Size | Why people would pay |
 |---|---|---|---|---|
-| P1 | **More AI reflections**: free users get one per week (see note); supporters one a day, plus a choice of period (last 7, 30 or 90 days) and an automatic weekly reflection waiting each Monday | `app/ai_summary.py`, `AiSummary.period`, Insights page | M | The most personal feature, and the one that costs money to run. Reflectly and Bearable charge for exactly this kind of insight. It also makes the price honest: supporters cover the AI bill |
+| P1 | **More AI reflections**: everyone who opts in keeps one a day covering the last 30 days, as today; supporters also choose the period (last 7, 30 or 90 days) and get an automatic weekly reflection waiting each Monday | `app/ai_summary.py`, `AiSummary.period`, Insights page | M | The most personal feature, and the one that costs money to run. Reflectly and Bearable charge for exactly this kind of insight. It also makes the price honest: supporters cover the AI bill |
 | P2 | **Deeper patterns**: tag combinations ("coffee + slept badly"), mood by time of day per tag, this month vs. last month, a tag's effect on the next day | `build_insights` and `tag_effects` in `app/api/insights.py` | M | Bearable's paid "Impacts" tab is this. People who log daily want to know *why* |
 | P3 | **Year in bees**: a one-page, shareable-only-if-you-choose year view (a grid of 365 small faces) and a year-end recap | Calendar page, Insights 365-day range | M | Daylio's Year in Pixels is its best-known paid feature. A natural yearly-renewal moment |
 | P4 | **Printable report** for a doctor or therapist: chosen period, mood chart, top tags, optional notes, as a print-ready page (browser "Save as PDF") | Insights data, export route | M | Daylio and Bearable both sell this. The raw data export stays free, this is the nicely laid-out version |
 | P5 | **Honey themes**: a few colour themes and a supporter bee in the header | `css/base.css` custom properties, `js/layout.js` | S | Finch shows that small, kind cosmetics sell. Cheap to build. New mood-face sets would need Adrian Ortiz's art and his OK |
 | P6 | **Supporter thanks**: a small badge in Settings, an optional first name (or nickname) on the About page's thank-you list, early access to new features | Settings and About pages | S | Many people pay just to keep a small app alive. This says thank you without making them public |
 
-Note on P1: today every opted-in user can ask for one AI summary a day. Moving free users to one a week takes
-something away, so it needs the user's (Austin's) decision. Two softer options: keep one a day free and make the
-supporter perk the choice of period plus the weekly automatic one, or lower the free limit only for accounts
-created after the change. Either way, AI stays opt-in and the page keeps saying where notes go.
+Decided (2026-12-23): the free AI limit stays as it is, one summary a day of the last 30 days. Nothing is taken
+away from free users. AI stays opt-in and the page keeps saying where notes go.
 
 Rules for every perk:
 
@@ -113,7 +111,7 @@ All of these stay free forever, and the plan's code must not gate them:
 - Check-ins: all three a day, every mood, notes, unlimited tags, editing past days.
 - Calendar with notes.
 - Insights as they are today: tag effects, weather links, weekday averages, keywords, for 30, 90 and 365 days.
-- At least one AI reflection a week for anyone who opts in (so the feature is never "pay to try").
+- One AI reflection a day of the last 30 days for anyone who opts in, as today (so the feature is never "pay to try").
 - Community trends and What's buzzing.
 - Data export (JSON, and a CSV when it is added) and deleting the account.
 - Installing the app on a phone, and using it on any number of devices.
@@ -132,12 +130,12 @@ someone else" or by donations. Size M. Phase 5.
   as long as they stay subscribed. Implemented as a separate Stripe price, no special code.
 - **No lifetime price at first.** Each AI reflection costs money every time, so a one-off payment for ongoing AI use
   doesn't add up. Revisit once real AI costs per supporter are known from `AiSummary` counts and the Anthropic usage
-  page. If added, it could cover every perk except P1's daily AI limit.
+  page. If added, it could cover every perk except P1.
 - **Prices in local currency**: set USD, EUR, GBP, CAD and AUD prices in Stripe so people outside the US see round
   numbers.
 - **Check the numbers**: before launch, take the token use per summary from real calls and current Claude prices from
   Anthropic's pricing page, and make sure a supporter making the most AI reflections still costs less than $3 a month.
-  If not, lower P1's daily limit or switch summaries to a cheaper model.
+  If not, limit the 90-day period or switch summaries to a cheaper model. The free limit stays.
 
 ## 5. Payments provider
 
@@ -259,8 +257,9 @@ Nothing about mood, notes or tags is sent to Stripe. Stripe gets only the moodbe
 
 - One helper, `app/billing.py: requires_supporter(feature)` returning a 402-style JSON error
   `{"error": ..., "code": "supporter_only"}` so pages can show the gentle prompt instead of a failure.
-- `app/ai_summary.py`: `status()` and `generate()` pick limits by `is_supporter(user)`; new reason codes
-  `weekly_limit` (free) and the existing `daily_limit`/`site_cap`. Supporters' summaries count against the site cap
+- `app/ai_summary.py`: `status()` and `generate()` accept a period (7, 30 or 90 days) only from supporters
+  (free users always get 30 days, one a day, as today; reason codes `daily_limit`/`site_cap` unchanged). A scheduled
+  job writes supporters' Monday reflection, on top of their one a day. Supporters' summaries count against the site cap
   too, but the cap can be raised as income allows.
 - `app/api/insights.py`: new P2 sections are only computed for supporters; the existing sections never check.
 - Tests: one test per perk for both a free and a supporter account, plus a test that every "never paywalled" route
@@ -323,7 +322,7 @@ approval of prices, terms and accounts.
 
 ## 8. Decisions for the user
 
-1. Free AI limit: one a week for everyone, keep one a day, or one a week for new accounts only (section 3, P1).
+1. ~~Free AI limit~~ Decided: free stays one a day of the last 30 days (section 3, P1).
 2. Price: $3/$24 with $20 founding, or something else in the $2–4 range.
 3. Provider: Stripe with Managed Payments (recommended) or plain Stripe with Stripe Tax.
 4. Donations: Stripe Payment Link (one account) or Ko-fi (separate, 0% platform fee on one-off tips).
