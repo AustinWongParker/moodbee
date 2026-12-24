@@ -21,6 +21,7 @@ The person ("Sam", in Austin, Texas) behaves like a real user rather than a rand
 """
 import argparse
 import math
+import os
 import random
 import sys
 from datetime import datetime, time, timedelta
@@ -189,8 +190,8 @@ def main():
     args = parser.parse_args()
 
     app = create_app()
-    if app.config["MOODBEE_ENV"] == "production":
-        sys.exit("simulate_user.py never runs in production.")
+    if app.config["MOODBEE_ENV"] == "production" or os.environ.get("DATABASE_URL", "").strip():
+        sys.exit("simulate_user.py only runs on a local test database: never in production or with DATABASE_URL set.")
 
     with app.app_context():
         for days in ([args.days] if args.days else PRESETS):

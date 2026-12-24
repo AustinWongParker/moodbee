@@ -4,7 +4,7 @@
     .venv\\Scripts\\python scripts\\seed_bots.py --days 90 --seed 3
     .venv\\Scripts\\python scripts\\seed_bots.py --remove        (delete every bot and the sample events)
 
-Start the server once first (it updates the database). Refuses to run in production. Re-running replaces all bots and the sample events. Bots have is_bot=True and
+Start the server once first (it updates the database). Refuses to run in production or with DATABASE_URL set. Re-running replaces all bots and the sample events. Bots have is_bot=True and
 addresses at bots.moodbee.invalid, so they can never sign in. About 60% of their check-ins are public.
 Austin, Texas gets the biggest cluster, and about 20 big cities worldwide get more than 10 bots, so the map
 shows hives around the world.
@@ -12,6 +12,7 @@ Sample events: a Texas state election (mood splits by each bot's side), a nation
 worldwide football final; moods around those dates shift so the trends show it.
 """
 import argparse
+import os
 import random
 import sys
 from datetime import date, timedelta
@@ -203,8 +204,8 @@ def main():
     args = parser.parse_args()
 
     app = create_app()
-    if app.config["MOODBEE_ENV"] == "production":
-        sys.exit("seed_bots.py never runs in production.")
+    if app.config["MOODBEE_ENV"] == "production" or os.environ.get("DATABASE_URL", "").strip():
+        sys.exit("seed_bots.py only runs on a local test database: never in production or with DATABASE_URL set.")
     rng = random.Random(args.seed)
 
     with app.app_context():
