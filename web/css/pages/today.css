@@ -53,10 +53,22 @@
 @media (prefers-reduced-motion: reduce) { .slot__toggle-icon--done { animation: none; } }
 .slot__toggle-label { font-size: 1.35rem; font-weight: 800; }
 .slot__toggle-status {
-  margin-left: auto; display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center;
-  gap: .1rem .35rem; min-width: 0; font-size: .9rem; font-weight: 600; color: var(--muted);
+  margin-left: auto; display: inline-flex; align-items: center; gap: .35rem;
+  font-size: .9rem; font-weight: 600; color: var(--muted); white-space: nowrap;
 }
-.slot__toggle-face { width: 28px; height: 28px; }
+.slot__toggle-face { width: 28px; height: 28px; flex: none; }
+/* A narrow folded card can't fit the name, "Done", the face and the mood word. First "Done" goes (the green
+   tick on the icon already says it), then, three across the page, the word too, leaving the face. Hidden only
+   from sight: screen readers still hear both words. */
+.slot__toggle { container-type: inline-size; }
+@container (max-width: 22rem) {
+  .slot__done { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+@container (max-width: 17rem) {
+  .slot__toggle-status span {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+}
 .slot__toggle-chevron { flex: none; display: grid; place-items: center; color: var(--muted); transition: transform .15s; }
 .slot__toggle-chevron svg { width: 1.25rem; height: 1.25rem; }
 .slot__toggle[aria-expanded="true"] .slot__toggle-chevron { transform: rotate(180deg); }
