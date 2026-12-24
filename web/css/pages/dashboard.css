@@ -88,7 +88,12 @@
 .dash-muted { color: var(--muted); margin: 0; }
 .dash-basis { color: var(--muted); font-size: .82rem; margin: .5rem 0 0; }
 .dash-grid { display: grid; gap: 0 1rem; }
-@media (min-width: 48rem) { .dash-grid { grid-template-columns: 1fr 1fr; align-items: start; } }
+@media (min-width: 48rem) {
+  /* Weather and "A few numbers" stack on the left; the taller history card spans both rows on the right,
+     so the numbers sit right under the weather. Any spare height goes to the second row, not under weather. */
+  .dash-grid { grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; align-items: start; }
+  .dash-grid .dash-history { grid-column: 2; grid-row: 1 / span 2; }
+}
 .dash-callout { padding: 1rem; border: 2px dashed var(--line); border-radius: var(--radius); background: var(--cream); }
 .dash-callout p { margin-top: 0; }
 
