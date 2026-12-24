@@ -297,10 +297,10 @@ function renderSharing(slot, draft) {
   };
   const hint = state.hasArea
     ? h("p", { class: "field__hint share__hint", id: hintId,
-        text: "Public: your face and note appear anonymously on the What's buzzing map near your area "
+        text: "Public: your face and note appear anonymously on the Heat Map near your area "
           + `(city or state, never your exact spot) and count toward Community trends. ${privateLine()}` })
     : h("p", { class: "field__hint share__hint", id: hintId },
-        "Public check-ins only count toward global Community trends, and won't appear on the What's buzzing map "
+        "Public check-ins only count toward global Community trends, and won't appear on the Heat Map "
           + "until you ",
         h("a", { href: "/settings#area-heading", text: "set your area in Settings" }),
         `. ${privateLine()}`);
