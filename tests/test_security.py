@@ -205,7 +205,7 @@ def test_unknown_or_unsafe_pages_404(client):
     assert client.get("/js/../../app/config.py").status_code == 404
 
 
-@pytest.mark.parametrize("env,expected", [("dev", "Local"), ("uat", "UAT")])
+@pytest.mark.parametrize("env,expected", [("dev", "UAT"), ("uat", "UAT")])
 def test_banner_outside_production(tmp_path, env, expected):
     app = make_app(tmp_path, MOODBEE_ENV=env)
     html = app.test_client().get("/").get_data(as_text=True)
@@ -230,7 +230,7 @@ def test_banner_text_counts_commits(monkeypatch):
     assert banner.banner_text("uat") == "UAT · 1 commit ahead of live"
     monkeypatch.setattr(banner, "commits_ahead_of_live", lambda: 0)
     assert banner.banner_text("uat") == "UAT · 0 commits ahead of live"
-    assert banner.banner_text("dev") == "Local"
+    assert banner.banner_text("dev") == "UAT · 0 commits ahead of live"  # local copies show the same banner
     assert banner.banner_text("production") is None
 
 

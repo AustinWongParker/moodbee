@@ -1,10 +1,9 @@
 """The thin environment bar at the top of every page outside production.
 
 Computed once at startup (app/__init__.py stores it in config["BANNER"]), never per request, and never fetches.
-- uat: "UAT · 7 commits ahead of live", counting commits on this copy that the live site (`origin/main`, or the
+- uat and dev (both test copies, same banner): "UAT · 7 commits ahead of live", counting commits on this copy that the live site (`origin/main`, or the
   local `main` when there is no remote copy) doesn't have. Without git (a hosted deploy with no .git) it shows the
   deployed commit from Render's RENDER_GIT_COMMIT if set, else just "UAT".
-- dev: "Local" (a developer's own copy: the preview server and worktrees).
 Production never gets a banner (see `banner_text`).
 """
 import html
@@ -48,10 +47,8 @@ def uat_text() -> str:
 
 
 def banner_text(env: str) -> str | None:
-    if env == "uat":
+    if env in ("uat", "dev"):
         return uat_text()
-    if env == "dev":
-        return "Local"
     return None  # production, and anything unexpected
 
 
