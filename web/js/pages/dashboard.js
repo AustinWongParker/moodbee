@@ -7,6 +7,7 @@ import { offerDeviceZone } from "../tz-prompt.js";
 import { flyAround } from "../bee-flight.js";
 import { bothTemps, toF } from "../temps.js";
 import { smoothPath } from "../smooth-path.js";
+import { setUpModules } from "./dashboard-modules.js";
 
 const user = await session;
 
@@ -385,10 +386,10 @@ function renderWeatherStrip() {
   const box = $("weather-strip");
   box.replaceChildren();
   const w = data.weather;
+  $("mood-weather-card").hidden = !w.has_location;  // needs an area in Settings
   if (!w.has_location) return;
   const days = data.trend.filter((d) => d.weather && d.average !== null);
   const range = data.range.days;
-  box.append(el("h3", "dash-mw__title", "Your mood and the weather"));
   if (days.length < 5) {
     box.append(el("p", "dash-muted", `Not enough days with both a check-in and weather yet: ${days.length} of 5. `
       + "Keep checking in and this shows how your mood goes with the kind of day and the temperature."));
@@ -597,5 +598,6 @@ offerDeviceZone(user, (zone) => {
   load(Number(document.querySelector('input[name="range"]:checked')?.value) || 30);
   loadHistory(); // a new zone can mean a different date
 });
+setUpModules();
 loadHistory();
 await load(30);

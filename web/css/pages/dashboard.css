@@ -128,10 +128,9 @@
 .chart__tip-row strong { margin-left: auto; padding-left: .75rem; }
 .chart__tip .key { width: .6rem; height: .6rem; border-radius: 50%; box-shadow: 0 0 0 1.5px #f5f1e6; }
 
-#weather-strip { margin-top: 1rem; border-top: 1px solid #f3ecda; padding-top: .75rem; }
+#weather-strip { margin-top: .35rem; }
 
 /* Your mood and the weather: average mood bars by kind of day and by temperature */
-.dash-mw__title { font-size: 1.05rem; margin: 0 0 .2rem; }
 .dash-mw__sentence { margin: 0 0 .6rem; font-weight: 650; }
 .dash-mw { display: grid; gap: .75rem 2rem; }
 @media (min-width: 48rem) { .dash-mw { grid-template-columns: 1fr 1fr; } }
@@ -193,3 +192,33 @@
 
 /* The flying bee (js/bee-flight.js): only the bee itself takes clicks */
 .bee-flight .bee-flight__alive { pointer-events: auto; cursor: pointer; }
+
+/* Fold or hide each Home card (dashboard-modules.js); the choice is kept in this browser */
+.dash-module__title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; }
+.dash-module__title-row > h2 { margin-bottom: .25rem; }
+.dash-module__tools { display: flex; gap: .25rem; flex: none; margin: -.2rem -.35rem 0 0; }
+.dash-module__tool {
+  display: inline-grid; place-items: center; width: 2rem; height: 2rem; padding: 0; border: 1.5px solid var(--line);
+  border-radius: 50%; background: var(--surface); color: var(--charcoal-900); font: inherit; font-size: 1.1rem;
+  font-weight: 700; line-height: 1; cursor: pointer;
+}
+.dash-module__tool:hover { background: var(--honey-100); border-color: var(--amber-600); }
+.dash-module__tool:focus-visible { box-shadow: var(--focus); outline: none; }
+.dash-module--folded .dash-module__away { display: none !important; }
+.dash-module--folded.card { padding-bottom: .75rem; }
+.dash-module--off { display: none !important; }
+.dash-card__head > div:first-child { flex: 1 1 auto; min-width: 0; }
+.dash-changes-module { margin-top: 1rem; }
+.dash-module__heading { font-size: .95rem; margin: 0 0 .4rem; color: var(--muted); }
+.dash-hidden {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .5rem; margin-top: 1.25rem; padding: .75rem 1rem;
+  border: 1.5px dashed var(--line); border-radius: var(--radius-sm); font-size: .9rem;
+}
+.dash-hidden[hidden] { display: none; }
+.dash-hidden__title { font-weight: 700; margin-right: .25rem; }
+.dash-hidden__chip {
+  min-height: 2rem; padding: .2rem .75rem; border: 1.5px solid var(--line); border-radius: 999px; background: var(--surface);
+  font: inherit; font-size: .88rem; cursor: pointer;
+}
+.dash-hidden__chip:hover { border-color: var(--amber-600); }
+.dash-hidden__chip:focus-visible { box-shadow: var(--focus); outline: none; }
