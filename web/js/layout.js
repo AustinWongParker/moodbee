@@ -99,6 +99,9 @@ function renderFooter() {
       <span>moodbee</span>
       <a href="/about">About</a>
       <a href="/about#credits">Credits and data sources</a>
+      <a href="/privacy">Privacy</a>
+      <a href="/privacy#health-data">Consumer health data</a>
+      <a href="/terms">Terms</a>
       <span>Bee artwork by Adrian Ortiz</span>
     </div>`;
 }

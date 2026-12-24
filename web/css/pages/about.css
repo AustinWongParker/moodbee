@@ -15,3 +15,4 @@
   .about-sources dl { grid-template-columns: 16rem 1fr; }
   .about-sources dt { margin-top: 0; }
 }
+.about-legal { margin: .75rem 0 0; }

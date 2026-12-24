@@ -10,6 +10,7 @@ Variables:
     TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY
                        Cloudflare Turnstile "I'm human" check on the sign-in form. On only when both are set.
     ANTHROPIC_API_KEY  AI summaries (used later)
+    DONATION_URL       optional https link for one-off gifts (a Stripe Payment Link). Unset: no gift link is shown.
     PORT               port to listen on
 """
 import os
@@ -105,6 +106,9 @@ def load(overrides: dict | None = None) -> dict:
         raise ConfigError("MAIL_FROM is not set. Set it to the moodbee sender, e.g. Moodbee <hello@moodbee.org>.")
     turnstile_site = os.environ.get("TURNSTILE_SITE_KEY", "").strip()
     turnstile_secret = os.environ.get("TURNSTILE_SECRET_KEY", "").strip()
+    donation_url = overrides.get("DONATION_URL", os.environ.get("DONATION_URL", "")).strip()
+    if donation_url and not donation_url.startswith("https://"):
+        raise ConfigError("DONATION_URL must start with https://.")
 
     config = {
         "MOODBEE_ENV": env,
@@ -120,6 +124,7 @@ def load(overrides: dict | None = None) -> dict:
         "TURNSTILE_SITE_KEY": turnstile_site,
         "TURNSTILE_SECRET_KEY": turnstile_secret,
         "TURNSTILE_ON": bool(turnstile_site and turnstile_secret),
+        "DONATION_URL": donation_url or None,
         # Checked by app/security.py on every request (Flask's TRUSTED_HOSTS can't match "[::1]" in Werkzeug 3.1).
         # Tests use the test client's default host, localhost.
         "ALLOWED_HOSTS": (PRODUCTION_HOSTS + (("localhost",) if overrides.get("TESTING") else ())
@@ -132,6 +137,7 @@ def load(overrides: dict | None = None) -> dict:
         "JSON_SORT_KEYS": False,
     }
     config.update(overrides)
+    config["DONATION_URL"] = donation_url or None  # checked above, also when a test passes it
     if "TURNSTILE_ON" not in overrides:
         config["TURNSTILE_ON"] = bool(config["TURNSTILE_SITE_KEY"] and config["TURNSTILE_SECRET_KEY"])
     return config

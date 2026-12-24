@@ -1,4 +1,4 @@
-"""GET /api/meta: public facts about this server (environment, banner text, sign-in check)."""
+"""GET /api/meta: public facts about this server (environment, banner text, sign-in check, gift link)."""
 from flask import Blueprint, current_app, jsonify
 
 bp = Blueprint("meta", __name__, url_prefix="/api")
@@ -13,5 +13,6 @@ def meta():
         # Cloudflare Turnstile site key (public) when the sign-in form needs the "I'm human" check, else null.
         turnstile_site_key=current_app.config["TURNSTILE_SITE_KEY"] if current_app.config.get("TURNSTILE_ON")
         else None,
+        donation_url=current_app.config.get("DONATION_URL"),  # https link for one-off gifts, or null
     )
 
