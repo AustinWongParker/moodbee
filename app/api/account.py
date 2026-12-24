@@ -121,7 +121,8 @@ def update_me():
                 user.country_name = fields["country_name"] or None
             else:
                 user.latitude, user.longitude = lat, lon
-                user.place_name = f"Near {lat:g}, {lon:g}"
+                # No name: a name made from the coordinates would show them to everyone on the map.
+                user.place_name = None
                 user.region = user.country_code = user.country_name = None
         if (user.latitude, user.longitude) != old_place:
             # Cached weather belongs to the old area; any client (web or phone app) gets fresh weather.

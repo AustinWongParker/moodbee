@@ -113,7 +113,7 @@ areaLocate.addEventListener("click", () => {
       const latitude = Math.round(pos.coords.latitude * 100) / 100;
       const longitude = Math.round(pos.coords.longitude * 100) / 100;
       try {
-        await setArea({ latitude, longitude },  // the server names it "Near <latitude>, <longitude>"
+        await setArea({ latitude, longitude },  // saved without a name: only the rounded coordinates
           "Area set from your location.");
       } catch (err) {
         fail(err);

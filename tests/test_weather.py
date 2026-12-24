@@ -226,7 +226,7 @@ def test_device_location_keeps_only_coordinates(client):
     sign_in(client)
     r = post(client, "/api/me", {"location": {"latitude": 30.2672, "longitude": -97.7431}}, method="PATCH")
     assert r.get_json()["user"]["location"] == {"latitude": 30.27, "longitude": -97.74,
-                                                "place_name": "Near 30.27, -97.74", "region": None,
+                                                "place_name": None, "region": None,
                                                 "country_code": None, "country_name": None}
 
 

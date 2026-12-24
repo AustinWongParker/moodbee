@@ -147,7 +147,7 @@ def test_patch_me_validates_and_rounds_location(client):
     r = post(client, "/api/me", {"location": {"latitude": 51.507351, "longitude": -0.127758},
                                  "timezone": "Europe/Paris"}, method="PATCH")
     user = r.get_json()["user"]
-    assert user["location"] == {"latitude": 51.51, "longitude": -0.13, "place_name": "Near 51.51, -0.13",
+    assert user["location"] == {"latitude": 51.51, "longitude": -0.13, "place_name": None,
                                 "region": None, "country_code": None, "country_name": None}
     assert user["timezone"] == "Europe/Paris"
     assert post(client, "/api/me", {"timezone": "Mars/Base"}, method="PATCH").status_code == 400

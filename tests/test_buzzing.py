@@ -392,3 +392,10 @@ def test_cache_can_be_turned_off(app, client):
         add_entry(add_user("b@example.com", AUSTIN), note="second")
         db.session.commit()
     assert [p["note"] for p in get(client).get_json()["points"]] == ["second", "first"]
+
+
+def test_device_location_shows_no_coordinates_on_the_map():
+    from types import SimpleNamespace
+    from app.api.buzzing import rough_place
+    user = SimpleNamespace(place_name=None, region=None, country_name=None)
+    assert rough_place(user) == "Somewhere"
