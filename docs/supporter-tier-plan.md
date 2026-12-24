@@ -340,7 +340,7 @@ Each phase goes to `UAT` first, with Stripe in test mode, then to production whe
 
 | Phase | What | Who | Size |
 |---|---|---|---|
-| 0 | Donation link (Stripe Payment Link or Ko-fi) on About and Settings. No code beyond the links | User opens the account; a small page change | S |
+| 0 | Donation link (Stripe Payment Link, US-only) on About and Settings. No code beyond the links | User opens the account; a small page change | S |
 | 1 | Privacy policy and terms pages | Worker; user approves the wording | S |
 | 2 | Data model, billing module, webhook, gating helper, tests, behind `BILLING_ENABLED` (off) | Worker; leader approves the `models.py` and `security.py` changes | M |
 | 3 | Supporter page, Settings section, first perks: P1 (AI), P5 (themes), P6 (thanks). Stripe test mode on UAT, end to end | Worker(s) | M |
