@@ -7,6 +7,8 @@
 
 const VERSION = "__MOODBEE_VERSION__";
 const SHELL = ["__MOODBEE_SHELL__"];
+// true on UAT and local testing (see app/pwa.py): always ask the server first, use the copy only offline.
+const NETWORK_FIRST = "__MOODBEE_NETWORK_FIRST__";
 const PREFIX = "moodbee-shell-";
 const CACHE = PREFIX + VERSION;
 const OFFLINE_PAGE = "/offline";
@@ -47,6 +49,13 @@ self.addEventListener("fetch", (event) => {
 
   if (SHELL.includes(url.pathname) && url.pathname !== OFFLINE_PAGE) {
     event.respondWith((async () => {
+      if (NETWORK_FIRST) {
+        try {
+          return await fetch(request, { cache: "no-store" });
+        } catch {
+          return (await caches.match(url.pathname, { cacheName: CACHE })) || Response.error();
+        }
+      }
       const cached = await caches.match(url.pathname, { cacheName: CACHE });
       return cached || fetch(request);
     })());

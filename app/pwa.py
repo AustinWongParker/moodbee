@@ -44,8 +44,12 @@ def _build_worker() -> str:
         digest.update((WEB_DIR / name).read_bytes())
     version = digest.hexdigest()[:12]
     shell = [OFFLINE_PAGE, *shell_files()]
+    # Outside production, files change while the server runs: the worker fetches them fresh every time and only
+    # falls back to its copy when offline, so testers never see an old page after an edit.
+    fresh = current_app.config["MOODBEE_ENV"] != "production"
     return (template
             .replace('"__MOODBEE_VERSION__"', json.dumps(version))
+            .replace('"__MOODBEE_NETWORK_FIRST__"', json.dumps(fresh))
             .replace('["__MOODBEE_SHELL__"]', json.dumps(shell)))
 
 

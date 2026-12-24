@@ -110,3 +110,10 @@ def test_production_caches_worker_but_still_no_cache_header(tmp_path):
     r = client.get("/sw.js", base_url="https://www.moodbee.org")
     assert r.headers["Cache-Control"] == "no-cache"
     assert r.get_data() == client.get("/sw.js", base_url="https://www.moodbee.org").get_data()
+
+
+def test_worker_fetches_fresh_files_outside_production(client, tmp_path):
+    assert "const NETWORK_FIRST = true;" in client.get("/sw.js").get_data(as_text=True)
+    prod = make_app(tmp_path, MOODBEE_ENV="production").test_client()
+    body = prod.get("/sw.js", base_url="https://www.moodbee.org").get_data(as_text=True)
+    assert "const NETWORK_FIRST = false;" in body

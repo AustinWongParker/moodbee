@@ -123,13 +123,13 @@ function render() {
   slotsEl.replaceChildren(...SLOTS.map((s) => renderCard(s, isActive && s.key === state.shownSlot)));
 }
 
-// Open by default: on the day happening now, only the part of the day the device's clock is in (after midnight,
-// last night's Night card); on any other day, all of them.
-// A card being edited stays open, and the user's own open/fold choice wins until the day changes.
+// When the page loads (or the day or the part of the day changes), exactly one card is open: the one for the
+// device's clock, on whatever day is shown (8pm opens Night). After that, the user's own open/fold choices win,
+// and a saved check-in they chose to edit stays open.
 function isOpen(slotKey) {
   if (state.open[slotKey] !== undefined) return state.open[slotKey];
   if (state.editing[slotKey] && state.entries[slotKey]) return true;
-  return state.date !== activeDay() || slotKey === currentSlot();
+  return slotKey === currentSlot();
 }
 
 function toggle(slotKey) {
@@ -467,7 +467,9 @@ async function load(date) {
     state.addingTag = {};
     state.open = {};
     const linked = /^#slot-(morning|afternoon|night)$/.exec(location.hash);
-    if (linked) state.open[linked[1]] = true;  // arriving from the dashboard: open the one asked for
+    if (linked) {  // arriving from the dashboard: open the one asked for, instead of the clock's one
+      for (const s of SLOTS) state.open[s.key] = s.key === linked[1];
+    }
     render();
   } catch (e) {
     showError(e.message);
@@ -514,6 +516,5 @@ setInterval(() => {
   state.open = {};
   // At 4am last night's page gives way to the new day (only when no date was asked for).
   if (!requestedDate() && state.date !== activeDay()) { load(LATEST); return; }
-  if (state.date !== activeDay()) return;
   render();
 }, 60 * 1000);
