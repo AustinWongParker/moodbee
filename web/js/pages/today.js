@@ -52,6 +52,8 @@ const state = {
   drafts: {},    // slot -> { mood, note, tagIds: Set }
   editing: {},   // slot -> true while the form is open
   addingTag: {}, // slot -> true while the "add tag" form is open
+  ideas: null,   // tag ideas from GET /api/tag-ideas, fetched the first time someone asks for them
+  ideasAt: {},   // slot -> where that card is in the ideas list while its "Need ideas?" panel is open
   open: {},      // slot -> true/false once the user opens or folds a card; otherwise the clock decides
   shownSlot: null, // the part of the day (device clock) the cards were last arranged for
 };
@@ -339,11 +341,82 @@ function renderTags(slot, entry, draft) {
       })),
     ));
   }
-  box.append(state.addingTag[slot.key] ? renderAddTag(slot, draft) : h("button", {
-    type: "button", class: "link-button tag-picker__add",
-    onclick: () => { state.addingTag[slot.key] = true; rerender(slot.key, `#newtag-${slot.key}`); },
-  }, "+ add tag"));
+  if (state.addingTag[slot.key]) box.append(renderAddTag(slot, draft));
+  else {
+    box.append(h("div", { class: "tag-picker__more" },
+      h("button", {
+        type: "button", class: "link-button tag-picker__add",
+        onclick: () => { state.addingTag[slot.key] = true; rerender(slot.key, `#newtag-${slot.key}`); },
+      }, "+ add tag"),
+      slot.key in state.ideasAt ? null : h("button", {
+        type: "button", class: "link-button tag-picker__ideas", "aria-expanded": "false",
+        onclick: () => openIdeas(slot),
+      }, h("span", { "aria-hidden": "true", text: "\u{1F4A1} " }), "Need ideas?"),
+    ));
+  }
+  if (slot.key in state.ideasAt) box.append(renderIdeas(slot, draft));
   return box;
+}
+
+// "Need ideas?": a few tag ideas at a time. Tapping one creates that tag and ticks it on this check-in.
+const IDEAS_AT_ONCE = 8;
+
+async function openIdeas(slot) {
+  if (!state.ideas) {
+    try {
+      state.ideas = (await api.get("/tag-ideas")).ideas;
+    } catch (e) {
+      showError(e.message);
+      return;
+    }
+  }
+  state.ideasAt[slot.key] = 0;
+  rerender(slot.key, `#ideas-${slot.key} .chip--idea`);
+}
+
+function freshIdeas() {
+  const have = new Set(state.tags.map((t) => t.name.toLowerCase()));
+  return state.ideas.filter((i) => !have.has(i.name.toLowerCase()));
+}
+
+function renderIdeas(slot, draft) {
+  const list = freshIdeas();
+  const at = list.length ? state.ideasAt[slot.key] % list.length : 0;
+  const shown = list.slice(at, at + IDEAS_AT_ONCE);
+  const close = () => { delete state.ideasAt[slot.key]; rerender(slot.key, `#slot-${slot.key} .tag-picker__ideas`); };
+  const pick = async (idea) => {
+    try {
+      const { tag } = await api.post("/tags", { name: idea.name, category: idea.category });
+      if (!state.tags.some((t) => t.id === tag.id)) state.tags.push(tag);
+      state.tags.sort((a, b) => a.name.localeCompare(b.name));
+      draft.tagIds.add(tag.id);
+      announce(`Added tag ${tag.name}.`);
+      rerenderForms(`#ideas-${slot.key} .chip--idea`);
+    } catch (e) {
+      showError(e.message);
+    }
+  };
+  return h("div", { class: "tag-ideas", id: `ideas-${slot.key}` },
+    h("p", { class: "tag-ideas__title" }, "Tap an idea to add it as a tag."),
+    shown.length
+      ? h("ul", { class: "chips" }, shown.map((idea) => h("li", {},
+        h("button", {
+          type: "button", class: "chip chip--idea", onclick: () => pick(idea),
+          "aria-label": `Add tag ${idea.name}${idea.popular ? ", popular with other bees" : ""}`,
+        }, h("span", { "aria-hidden": "true", text: "+" }), idea.name,
+        idea.popular ? h("span", { class: "chip__popular", "aria-hidden": "true", text: " \u{1F41D}" }) : null))))
+      : h("p", { class: "tag-ideas__none" }, "You have all our ideas already. Add your own with \u201c+ add tag\u201d."),
+    shown.some((i) => i.popular)
+      ? h("p", { class: "tag-ideas__note" }, "\u{1F41D} Popular: 5 or more other bees use this tag.")
+      : null,
+    h("div", { class: "slot__actions" },
+      list.length > IDEAS_AT_ONCE ? h("button", {
+        type: "button", class: "btn btn--small",
+        onclick: () => { state.ideasAt[slot.key] = at + IDEAS_AT_ONCE; rerender(slot.key, `#ideas-${slot.key} .chip--idea`); },
+      }, "More ideas") : null,
+      h("button", { type: "button", class: "btn btn--ghost btn--small", onclick: close }, "Done"),
+    ),
+  );
 }
 
 function renderAddTag(slot, draft) {

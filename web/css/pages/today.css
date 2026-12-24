@@ -113,6 +113,19 @@
 .chip__input:focus-visible + .chip { box-shadow: var(--focus); }
 .chip--static { cursor: default; background: var(--honey-100); border-color: var(--honey-200); }
 .tag-picker__add { margin-top: .25rem; font-weight: 700; }
+.tag-picker__more { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; align-items: center; }
+.tag-picker__ideas { margin-top: .25rem; font-weight: 700; }
+
+/* "Need ideas?": suggested tags to add with one tap */
+.tag-ideas { margin-top: .5rem; padding: .75rem; border-radius: var(--radius-sm); background: var(--honey-100); }
+.tag-ideas__title { margin: 0 0 .5rem; font-weight: 700; font-size: .9rem; }
+.tag-ideas__none { margin: 0; font-size: .88rem; }
+.tag-ideas__note { margin: .5rem 0 0; font-size: .78rem; color: var(--muted); }
+.tag-ideas .slot__actions { margin-top: .6rem; }
+.chip--idea { font: inherit; font-size: .88rem; color: var(--charcoal-900); border-style: dashed; }
+.chip--idea:focus-visible { box-shadow: var(--focus); outline: none; }
+.chip--idea > span:first-child { margin-right: .3rem; font-weight: 800; }
+.chip__popular { margin-left: .3rem; }
 
 .new-tag { margin-top: .5rem; padding: .75rem; border-radius: var(--radius-sm); background: var(--honey-100); }
 .new-tag__fields { display: grid; grid-template-columns: 2fr 1fr; gap: .5rem; }
