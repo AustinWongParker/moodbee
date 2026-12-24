@@ -1,5 +1,5 @@
 """Community answers are kept for a minute per area and day, and never handed to a viewer of another area."""
-from conftest import make_app, post, sign_in
+from conftest import make_app, post, sign_in, signed_place
 from test_community import make_bees
 
 from app import cache
@@ -15,7 +15,7 @@ LONDON = {"latitude": 51.51, "longitude": -0.13, "place_name": "London", "region
 def viewer(app, email, location):
     client = app.test_client()
     sign_in(client, email)
-    assert post(client, "/api/me", {"location": location}, method="PATCH").status_code == 200
+    assert post(client, "/api/me", {"location": signed_place(client, location)}, method="PATCH").status_code == 200
     return client
 
 
