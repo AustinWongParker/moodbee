@@ -2,7 +2,7 @@
 import json
 from datetime import timedelta
 
-from conftest import post, sign_in
+from conftest import post, sign_in, signed_place
 
 from app.models import CommunityEvent, MoodEntry, User, db
 from app.weather import local_today
@@ -35,7 +35,7 @@ def make_bees(app, n, region="Texas", code="US", country="United States", mood=3
 def viewer(client, location=AUSTIN):
     me = sign_in(client)
     if location is not None:
-        r = post(client, "/api/me", {"location": location}, method="PATCH")
+        r = post(client, "/api/me", {"location": signed_place(client, location)}, method="PATCH")
         assert r.status_code == 200, r.get_json()
     return me
 

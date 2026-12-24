@@ -87,8 +87,10 @@ areaForm.addEventListener("submit", async (event) => {
       b.className = "settings-place";
       b.textContent = place.name;
       b.addEventListener("click", () =>
+        // Sent back exactly as the search gave it, with its signature: the server only saves a name it handed out.
         setArea({ latitude: place.latitude, longitude: place.longitude, place_name: place.name,
-          region: place.region, country_code: place.country_code, country_name: place.country_name },
+          region: place.region, country_code: place.country_code, country_name: place.country_name,
+          signature: place.signature },
           `Area set to ${place.name}.`).catch(fail));
       li.append(b);
       areaResults.append(li);
@@ -111,7 +113,7 @@ areaLocate.addEventListener("click", () => {
       const latitude = Math.round(pos.coords.latitude * 100) / 100;
       const longitude = Math.round(pos.coords.longitude * 100) / 100;
       try {
-        await setArea({ latitude, longitude, place_name: `Near ${latitude}, ${longitude}` },
+        await setArea({ latitude, longitude },  // the server names it "Near <latitude>, <longitude>"
           "Area set from your location.");
       } catch (err) {
         fail(err);

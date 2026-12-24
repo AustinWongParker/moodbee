@@ -16,6 +16,7 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from flask import Blueprint, jsonify, request
+from sqlalchemy.exc import IntegrityError
 
 from ..auth import current_user, login_required
 from ..extensions import limiter
@@ -183,6 +184,15 @@ def save_entry():
     note = parse_note(data.get("note"))
     public = parse_public(data["is_public"]) if "is_public" in data else None
 
+    try:
+        return _save(user, data, day, slot, mood, note, public)
+    except IntegrityError:
+        # Two saves of the same date and slot at once: the other one created the entry first. Save over it.
+        db.session.rollback()
+        return _save(user, data, day, slot, mood, note, public)
+
+
+def _save(user, data, day, slot, mood, note, public):
     entry = db.session.execute(
         db.select(MoodEntry).where(MoodEntry.user_id == user.id, MoodEntry.date == day, MoodEntry.slot == slot)
     ).scalar_one_or_none()

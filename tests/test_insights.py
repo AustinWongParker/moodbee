@@ -198,7 +198,7 @@ def test_moving_area_clears_cached_weather_via_patch_me(client, app):
         user = db.session.execute(db.select(User).filter_by(email="mover@example.com")).scalar_one()
         db.session.add(DailyWeather(user_id=user.id, date=date(2026, 12, 1), temp_high_c=10, temp_low_c=2))
         db.session.commit()
-    r = client.patch("/api/me", json={"location": {"latitude": 51.5, "longitude": -0.12, "place_name": "London"}},
+    r = client.patch("/api/me", json={"location": {"latitude": 51.5, "longitude": -0.12}},
                      headers={"X-CSRF-Token": csrf(client)})
     assert r.status_code == 200
     with app.app_context():

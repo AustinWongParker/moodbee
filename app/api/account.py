@@ -1,15 +1,18 @@
 """The signed-in user's own account.
 
 GET    /api/me          profile
-PATCH  /api/me          {timezone?, ai_summary_opt_in?, animations_off?, location?: {latitude, longitude, place_name,
-                        region?, country_code?, country_name?} | null}
+PATCH  /api/me          {timezone?, ai_summary_opt_in?, animations_off?, location?: <a place from /api/insights/places,
+                        sent back unchanged with its signature> | {latitude, longitude} (from the device) | null}
 DELETE /api/me          {confirm: true}  deletes the account and all of its data
 GET    /api/me/export   everything we hold about the user, as JSON (sign-ins listed without their tokens)
 """
-import re
+import hashlib
+import hmac
+import json
+import time
 from zoneinfo import available_timezones
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, current_app, jsonify, request
 
 from ..auth import current_user, login_required, set_session_cookie, uses_bearer
 from ..extensions import limiter
@@ -17,6 +20,33 @@ from ..models import AiSummary, AuthToken, DailyWeather, MoodEntry, Tag, db, utc
 from .auth import forget_sign_in_data
 
 bp = Blueprint("account", __name__, url_prefix="/api/me")
+
+TIMEZONES = frozenset(available_timezones())  # reading them from disk is slow: once, when the server starts
+PLACE_FIELDS = ("latitude", "longitude", "place_name", "region", "country_code", "country_name")
+PLACE_SIGNATURE_SECONDS = 2 * 60 * 60  # a search result can be picked for this long
+
+
+def _place_mac(place: dict, expires: int) -> str:
+    values = [place.get(f) for f in PLACE_FIELDS]
+    values[:2] = [float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else v for v in values[:2]]
+    message = json.dumps([expires, *values], separators=(",", ":"))
+    key = current_app.config["SECRET_KEY"].encode()
+    return hmac.new(key, b"place:" + message.encode(), hashlib.sha256).hexdigest()
+
+
+def sign_place(place: dict) -> str:
+    """A signature over a place search result's area fields, so PATCH /api/me can tell it came from the search."""
+    expires = int(time.time()) + PLACE_SIGNATURE_SECONDS
+    return f"{expires}.{_place_mac(place, expires)}"
+
+
+def place_signature_ok(place: dict, signature) -> bool:
+    if not isinstance(signature, str) or "." not in signature:
+        return False
+    expires, _, mac = signature.partition(".")
+    if not expires.isdigit() or int(expires) < time.time():
+        return False
+    return hmac.compare_digest(mac, _place_mac(place, int(expires)))
 
 
 def _user_key():
@@ -52,7 +82,7 @@ def update_me():
 
     if "timezone" in data:
         tz = data["timezone"]
-        if not isinstance(tz, str) or tz not in available_timezones():
+        if not isinstance(tz, str) or tz not in TIMEZONES:
             return jsonify(error="Unknown time zone."), 400
         user.timezone = tz
     if "ai_summary_opt_in" in data:
@@ -74,22 +104,25 @@ def update_me():
                 return jsonify(error="location must be an object or null."), 400
             lat = round_coordinate(loc.get("latitude"), 90)
             lon = round_coordinate(loc.get("longitude"), 180)
-            place = loc.get("place_name")
             if lat is None or lon is None:
                 return jsonify(error="latitude and longitude must be numbers in range."), 400
-            if place is not None and (not isinstance(place, str) or len(place) > 120):
-                return jsonify(error="place_name must be text up to 120 characters."), 400
-            region, code, country = loc.get("region"), loc.get("country_code"), loc.get("country_name")
-            for value in (region, country):
-                if value is not None and (not isinstance(value, str) or len(value) > 120):
-                    return jsonify(error="region and country_name must be text up to 120 characters."), 400
-            if code is not None and (not isinstance(code, str) or not re.fullmatch(r"[A-Za-z]{2}", code)):
-                return jsonify(error="country_code must be two letters."), 400
-            user.latitude, user.longitude = lat, lon
-            user.place_name = place.strip() if place else None
-            user.region = region.strip() or None if region else None
-            user.country_code = code.upper() if code else None
-            user.country_name = country.strip() or None if country else None
+            # The area's name is shown to everyone, so it must be one the place search gave this server.
+            # Without one (the device's own location) only the rounded coordinates are kept.
+            named = any(loc.get(f) is not None for f in PLACE_FIELDS[2:])
+            if named:
+                fields = {f: loc.get(f) for f in PLACE_FIELDS}
+                if not place_signature_ok(fields, loc.get("signature")):
+                    return jsonify(error="That place couldn't be checked. Search for your town again and pick it "
+                                         "from the list."), 400
+                user.latitude, user.longitude = lat, lon
+                user.place_name = fields["place_name"] or None
+                user.region = fields["region"] or None
+                user.country_code = fields["country_code"] or None
+                user.country_name = fields["country_name"] or None
+            else:
+                user.latitude, user.longitude = lat, lon
+                user.place_name = f"Near {lat:g}, {lon:g}"
+                user.region = user.country_code = user.country_name = None
         if (user.latitude, user.longitude) != old_place:
             # Cached weather belongs to the old area; any client (web or phone app) gets fresh weather.
             db.session.execute(db.delete(DailyWeather).where(DailyWeather.user_id == user.id))

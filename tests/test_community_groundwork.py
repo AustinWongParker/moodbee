@@ -1,12 +1,12 @@
 """Groundwork shared by Community, What's buzzing and the dashboard: community areas and simulated users."""
-from conftest import post, sign_in
+from conftest import post, sign_in, signed_place
 
 
 def test_area_keeps_region_and_country(client):
     sign_in(client)
-    r = post(client, "/api/me", {"location": {"latitude": 30.2672, "longitude": -97.7431, "place_name": "Austin",
-                                              "region": "Texas", "country_code": "us",
-                                              "country_name": "United States"}}, method="PATCH")
+    r = post(client, "/api/me", {"location": signed_place(client, {
+        "latitude": 30.27, "longitude": -97.74, "place_name": "Austin", "region": "Texas", "country_code": "US",
+        "country_name": "United States"})}, method="PATCH")
     assert r.status_code == 200, r.get_json()
     loc = r.get_json()["user"]["location"]
     assert loc == {"latitude": 30.27, "longitude": -97.74, "place_name": "Austin", "region": "Texas",
