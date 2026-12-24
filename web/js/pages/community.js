@@ -2,6 +2,7 @@
 // GET /api/community. Charts drawn by hand in SVG/HTML (no chart library, no CDN), like Insights.
 import { api } from "../api.js";
 import { session } from "../layout.js";
+import "../title-bee.js";
 
 await session;
 

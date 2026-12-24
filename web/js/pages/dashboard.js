@@ -5,6 +5,7 @@ import { session } from "../layout.js";
 import { isLateNight, slotAt } from "../slots.js";
 import { offerDeviceZone } from "../tz-prompt.js";
 import { flyAround } from "../bee-flight.js";
+import { bothTemps, toF } from "../temps.js";
 
 const user = await session;
 
@@ -356,7 +357,7 @@ function renderTrend() {
     if (d.moving !== null) rows.push(tipLine(CHARCOAL, "7-day average", fmt1(d.moving)));
     if (d.weather) {
       const kind = weatherKind(d.weather);
-      const temp = d.weather.temp_high_c === null ? "" : `${Math.round(d.weather.temp_high_c)}°C`;
+      const temp = d.weather.temp_high_c === null ? "" : bothTemps(d.weather.temp_high_c);
       rows.push(tipLine(null, KIND_LABELS[kind] || "Weather", temp || "–"));
     }
     tip.show(x(i), y(d.average ?? d.moving ?? 3), rows);
@@ -383,7 +384,7 @@ function renderWeatherStrip() {
   const svg = svgEl("svg", { width, height, viewBox: `0 0 ${width} ${height}`, role: "img",
     "aria-label": `Weather near ${w.place_name || "you"}: ${showIcons ? "the kind of day and " : ""}the warmest temperature of each day.` });
   const label = svgEl("text", { x: 2, y: lineTop + lineH / 2 + 4, class: "chart__tick" });
-  label.textContent = "°C";
+  label.textContent = "°F";
   svg.append(label);
   if (showIcons) {
     data.trend.forEach((d, i) => {
@@ -411,7 +412,7 @@ function renderWeatherStrip() {
       svg.append(svgEl("circle", { cx: x(idx), cy: ty(t), r: 2.5, fill: "#f47230" }));
       const text = svgEl("text", { x: Math.min(Math.max(x(idx), m.left + 8), width - m.right - 8), y: ty(t) + dy,
         class: "chart__tick", "text-anchor": "middle" });
-      text.textContent = `${Math.round(t)}°`;
+      text.textContent = `${Math.round(toF(t))}°`;
       svg.append(text);
     }
   }
@@ -446,12 +447,39 @@ function renderWeatherToday() {
   const text = el("div", "dash-wx__text");
   text.append(el("p", "dash-wx__kind", KIND_LABELS[kind] || "Today"));
   const temps = el("p", "dash-wx__temps");
-  if (t.temp_high_c !== null) temps.append(el("strong", "", `${Math.round(t.temp_high_c)}°C`));
-  if (t.temp_low_c !== null) temps.append(` · low ${Math.round(t.temp_low_c)}°C`);
+  if (t.temp_high_c !== null) temps.append(el("strong", "", bothTemps(t.temp_high_c)));
+  if (t.temp_low_c !== null) temps.append(` · low ${bothTemps(t.temp_low_c)}`);
   text.append(temps);
   if (t.precipitation_mm) text.append(el("p", "dash-muted", `${fmt1(t.precipitation_mm)} mm of rain`));
   row.append(text);
   body.append(row, el("p", "dash-basis", `Near ${w.place_name || "your area"}, from Open-Meteo.`));
+}
+
+// --- History Fun Fact ---------------------------------------------------------------------------
+
+async function loadHistory() {
+  let h;
+  try {
+    h = await api.get("/history/today");
+  } catch {
+    return; // a nice extra: if it can't load, the card stays hidden
+  }
+  if (!h.facts.length) return;
+  $("history-heading").textContent = `History Fun Fact - ${h.label}`;
+  $("history-facts").replaceChildren(...h.facts.map((f) => {
+    const li = el("li", "dash-fact");
+    li.append(el("span", "dash-fact__year", f.year < 0 ? `${-f.year} BC` : String(f.year)), el("span", "dash-fact__text", f.text));
+    return li;
+  }));
+  const src = $("history-source");
+  const a = el("a", "", h.source.name);
+  a.href = h.source.url;
+  a.rel = "noopener";
+  const lic = el("a", "", h.source.license.name);
+  lic.href = h.source.license.url;
+  lic.rel = "noopener license";
+  src.replaceChildren("Source: ", a, ' "On this day", ', lic, ".");
+  $("history-card").hidden = false;
 }
 
 // --- A few numbers ------------------------------------------------------------------------------
@@ -532,5 +560,7 @@ accountZone = user?.timezone || null;
 offerDeviceZone(user, (zone) => {
   accountZone = zone;
   load(Number(document.querySelector('input[name="range"]:checked')?.value) || 30);
+  loadHistory(); // a new zone can mean a different date
 });
+loadHistory();
 await load(30);

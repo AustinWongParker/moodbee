@@ -32,9 +32,15 @@
       <fieldset class="ins-range">
         <legend class="visually-hidden">Time range</legend>
         <label><input type="radio" name="range" value="30" checked><span>30 days</span></label>
+        <label><input type="radio" name="range" value="60"><span>60 days</span></label>
         <label><input type="radio" name="range" value="90"><span>90 days</span></label>
-        <label><input type="radio" name="range" value="365"><span>1 year</span></label>
+        <label><input type="radio" name="range" value="custom"><span>Custom</span></label>
       </fieldset>
+      <form class="ins-custom" id="ins-custom" hidden>
+        <label>From <input type="date" id="custom-start" required></label>
+        <label>To <input type="date" id="custom-end" required></label>
+        <button class="btn btn--small" type="submit">Show</button>
+      </form>
     </div>
 
     <div class="alert alert--error" id="ins-error" role="alert"></div>

@@ -137,3 +137,10 @@
   .ins-legend__item { min-height: 2.75rem; }
   .ins-table summary { min-height: 2.75rem; padding: .7rem 0; }
 }
+
+/* Custom range: two dates and a button, under the range picker */
+.ins-custom { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: flex-end; flex-basis: 100%; justify-content: flex-end; }
+.ins-custom[hidden] { display: none; }
+.ins-custom label { display: flex; flex-direction: column; gap: .2rem; font-size: .85rem; font-weight: 600; color: var(--muted); }
+.ins-custom input { min-height: 2.75rem; padding: .3rem .5rem; font: inherit; color: var(--charcoal-900); }
+@media (max-width: 47.99rem) { .ins-custom { justify-content: flex-start; } }

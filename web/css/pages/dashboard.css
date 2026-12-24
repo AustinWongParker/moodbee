@@ -133,6 +133,16 @@
 .dash-wx__kind { font-weight: 700; font-size: 1.1rem; }
 .dash-wx__temps strong { font-size: 1.4rem; }
 
+/* History Fun Fact */
+.dash-facts { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .7rem; }
+.dash-fact { display: grid; grid-template-columns: minmax(3.6rem, auto) 1fr; gap: .6rem; align-items: baseline; }
+.dash-fact__year {
+  justify-self: start; padding: .1rem .45rem; border-radius: 999px; background: var(--honey-100);
+  border: 1px solid var(--honey-200); font-weight: 750; font-size: .82rem; font-variant-numeric: tabular-nums;
+}
+.dash-fact__text { line-height: 1.45; overflow-wrap: anywhere; }
+@media (max-width: 30rem) { .dash-fact { grid-template-columns: 1fr; gap: .2rem; } }
+
 /* A few numbers */
 .dash-stats { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: .9rem 1rem; }
 .dash-stat p { margin: 0; }

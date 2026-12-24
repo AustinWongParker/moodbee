@@ -1,6 +1,8 @@
 // Insights page: charts drawn by hand in SVG/HTML (no chart library, no CDN), from GET /api/insights.
 import { api } from "../api.js";
 import { session } from "../layout.js";
+import { bothTemps, toF } from "../temps.js";
+import "../title-bee.js";
 
 await session;
 
@@ -87,13 +89,20 @@ function tipLine(color, label, value) {
   return row;
 }
 
+// "in the last 60 days", or "from 3 Jan to 14 Feb" for a custom range.
+function rangeText(r) {
+  if (!r.custom) return `in the last ${r.days} days`;
+  const opts = { day: "numeric", month: "short", year: "numeric" };
+  return `from ${dayLabel(r.start, opts)} to ${dayLabel(r.end, opts)}`;
+}
+
 // --- Summary tiles ------------------------------------------------------------------------------
 
 function renderTiles() {
   const t = data.totals;
   const slots = data.slots.filter((s) => s.count > 0).sort((a, b) => b.average - a.average);
   const tiles = [
-    ["Days logged", String(t.days), `${plural(t.entries, "check-in")} in the last ${data.range.days === 365 ? "year" : `${data.range.days} days`}`],
+    ["Days logged", String(t.days), `${plural(t.entries, "check-in")} ${rangeText(data.range)}`],
     ["Average mood", fmt1(t.average), t.average ? `about ${moodWord(t.average)}` : ""],
     ["Best time of day", slots.length > 1 ? slots[0].slot.replace(/^./, (c) => c.toUpperCase()) : "–",
       slots.length > 1 ? `average ${fmt1(slots[0].average)}` : "check in at different times to see"],
@@ -148,7 +157,7 @@ function renderTrend() {
   const ticks = width < 500 ? 3 : 5;
   for (let i = 0; i <= ticks; i++) {
     const t = new Date(start + ((end - start) * i) / ticks);
-    const label = t.toLocaleDateString(undefined, data.range.days === 365 ? { month: "short", year: "2-digit" } : { day: "numeric", month: "short" });
+    const label = t.toLocaleDateString(undefined, data.range.days > 180 ? { month: "short", year: "2-digit" } : { day: "numeric", month: "short" });
     const tx = m.left + (iw * i) / ticks;
     const text = svgEl("text", { x: tx, y: height - 8, class: "chart__tick",
       "text-anchor": i === 0 ? "start" : i === ticks ? "end" : "middle" });
@@ -327,13 +336,13 @@ function renderWeather() {
   const scroll = el("div", "ins-table__scroll");
   const table = el("table");
   const head = el("tr");
-  for (const h of ["Date", "Mood", "High °C", "Rain mm", "Sun h", "Kind"]) head.append(el("th", "", h));
+  for (const h of ["Date", "Mood", "High °F", "High °C", "Rain mm", "Sun h", "Kind"]) head.append(el("th", "", h));
   table.append(el("thead"));
   table.tHead.append(head);
   const tb = el("tbody");
   for (const p of [...w.points].reverse()) {
     const row = el("tr");
-    row.append(el("td", "", dayLabel(p.date)), el("td", "", fmt1(p.mood)), el("td", "", fmt1(p.temp_high_c)),
+    row.append(el("td", "", dayLabel(p.date)), el("td", "", fmt1(p.mood)), el("td", "", p.temp_high_c === null ? "–" : fmt1(toF(p.temp_high_c))), el("td", "", fmt1(p.temp_high_c)),
       el("td", "", fmt1(p.precipitation_mm)), el("td", "", fmt1(p.sunshine_hours)), el("td", "", p.condition || "–"));
     tb.append(row);
   }
@@ -349,16 +358,18 @@ function renderWeather() {
 }
 
 function drawScatter(box, w) {
-  const pts = w.points.filter((p) => p.temp_high_c !== null && p.mood !== null);
+  // Plotted in °F; the tooltip gives both.
+  const pts = w.points.filter((p) => p.temp_high_c !== null && p.mood !== null)
+    .map((p) => ({ ...p, temp_f: toF(p.temp_high_c) }));
   const width = box.clientWidth || 400;
   const height = 230;
   const m = { top: 12, right: 14, bottom: 34, left: 34 };
   const iw = width - m.left - m.right;
   const ih = height - m.top - m.bottom;
-  const temps = pts.map((p) => p.temp_high_c);
+  const temps = pts.map((p) => p.temp_f);
   let lo = Math.floor(Math.min(...temps) - 1);
   let hi = Math.ceil(Math.max(...temps) + 1);
-  if (!pts.length) { lo = 0; hi = 20; }
+  if (!pts.length) { lo = 32; hi = 68; }
   const x = (t) => m.left + ((t - lo) / Math.max(hi - lo, 1)) * iw;
   const y = (v) => m.top + ((5 - v) / 4) * ih;
   const svg = svgEl("svg", { width, height, viewBox: `0 0 ${width} ${height}`, role: "img",
@@ -374,7 +385,7 @@ function drawScatter(box, w) {
     svg.append(text);
   }
   const axis = svgEl("text", { x: m.left + iw / 2, y: height - 2, class: "chart__tick", "text-anchor": "middle" });
-  axis.textContent = "Warmest temperature of the day (°C)";
+  axis.textContent = "Warmest temperature of the day (°F)";
   svg.append(axis);
 
   // Trend line (least squares), only when there's enough to talk about a trend.
@@ -382,16 +393,16 @@ function drawScatter(box, w) {
     const n = pts.length;
     const mx = temps.reduce((a, b) => a + b, 0) / n;
     const my = pts.reduce((a, p) => a + p.mood, 0) / n;
-    const sxx = pts.reduce((a, p) => a + (p.temp_high_c - mx) ** 2, 0);
-    const slope = pts.reduce((a, p) => a + (p.temp_high_c - mx) * (p.mood - my), 0) / sxx;
+    const sxx = pts.reduce((a, p) => a + (p.temp_f - mx) ** 2, 0);
+    const slope = pts.reduce((a, p) => a + (p.temp_f - mx) * (p.mood - my), 0) / sxx;
     const clamp = (v) => Math.min(5, Math.max(1, v));
     svg.append(svgEl("line", { x1: x(lo), x2: x(hi), y1: y(clamp(my + slope * (lo - mx))),
       y2: y(clamp(my + slope * (hi - mx))), class: "chart__ref" }));
   }
   const dots = pts.map((p) => {
-    const c = svgEl("circle", { cx: x(p.temp_high_c), cy: y(p.mood), r: 5, fill: HONEY, class: "chart__ring" });
+    const c = svgEl("circle", { cx: x(p.temp_f), cy: y(p.mood), r: 5, fill: HONEY, class: "chart__ring" });
     svg.append(c);
-    return { p, cx: x(p.temp_high_c), cy: y(p.mood) };
+    return { p, cx: x(p.temp_f), cy: y(p.mood) };
   });
   const hit = svgEl("rect", { x: m.left, y: m.top - 6, width: iw, height: ih + 12, fill: "transparent" });
   svg.append(hit);
@@ -411,7 +422,7 @@ function drawScatter(box, w) {
     tip.show(best.cx, best.cy, [
       el("div", "chart__tip-title", dayLabel(best.p.date, { weekday: "short", day: "numeric", month: "short" })),
       tipLine(null, "Mood", fmt1(best.p.mood)),
-      tipLine(null, "Warmest", `${fmt1(best.p.temp_high_c)}°C`),
+      tipLine(null, "Warmest", bothTemps(best.p.temp_high_c, 1)),
       tipLine(null, "Kind of day", best.p.condition || "–"),
     ]);
   }
@@ -592,11 +603,14 @@ function renderAll() {
   renderWords();
 }
 
-async function load(days) {
+// `range` is a number of days (30, 60, 90) or { start, end } for a custom range.
+async function load(range) {
   errorBox.textContent = "";
   $("ins-loading").hidden = false;
+  const query = typeof range === "number" ? `days=${range}`
+    : `start=${encodeURIComponent(range.start)}&end=${encodeURIComponent(range.end)}`;
   try {
-    data = await api.get(`/insights?days=${days}`);
+    data = await api.get(`/insights?${query}`);
   } catch (err) {
     errorBox.textContent = err.message;
     $("ins-loading").hidden = true;
@@ -609,16 +623,42 @@ async function load(days) {
   if (!empty) {
     // Four lines get busy on a phone or over many days: start with the daily average there.
     if (!load.touched) {
-      const all = days === 30 && window.innerWidth >= 600;
+      const all = data.range.days <= 30 && window.innerWidth >= 600;
       visible = { average: true, morning: all, afternoon: all, night: all };
     }
     renderAll();
   }
-  status.textContent = empty ? "No check-ins yet." : `Showing the last ${days === 365 ? "year" : `${days} days`}.`;
+  status.textContent = empty ? "No check-ins yet." : `Showing check-ins ${rangeText(data.range)}.`;
 }
 
+// Custom range: two date fields, shown when "Custom" is picked. They start at the last 30 days.
+const customForm = $("ins-custom");
+const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+function openCustom() {
+  const startBox = $("custom-start");
+  const endBox = $("custom-end");
+  const end = data?.range?.end || isoDay(new Date());
+  endBox.max = startBox.max = end;
+  if (!endBox.value) endBox.value = end;
+  if (!startBox.value) {
+    const d = parseDay(endBox.value);
+    d.setDate(d.getDate() - 29);
+    startBox.value = isoDay(d);
+  }
+  customForm.hidden = false;
+  startBox.focus();
+}
+customForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  load({ start: $("custom-start").value, end: $("custom-end").value });
+});
+
 for (const radio of document.querySelectorAll('input[name="range"]')) {
-  radio.addEventListener("change", () => load(Number(radio.value)));
+  radio.addEventListener("change", () => {
+    if (radio.value === "custom") return openCustom();
+    customForm.hidden = true;
+    load(Number(radio.value));
+  });
 }
 $("trend-legend").addEventListener("change", () => { load.touched = true; });
 

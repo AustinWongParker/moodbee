@@ -20,6 +20,7 @@
 import { api, ApiError } from "../api.js";
 import { session } from "../layout.js";
 import { motionOff } from "../motion.js";
+import "../title-bee.js";
 
 const L = window.L;
 const $ = (id) => document.getElementById(id);

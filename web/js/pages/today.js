@@ -4,6 +4,7 @@ import { api } from "../api.js";
 import { session } from "../layout.js";
 import { isLateNight, slotAt } from "../slots.js";
 import { offerDeviceZone } from "../tz-prompt.js";
+import "../title-bee.js";
 
 const SLOTS = [
   { key: "morning", label: "Morning", hint: "How did the day start?" },
@@ -116,7 +117,8 @@ function render() {
   const isToday = state.date === state.today;
   const isActive = state.date === activeDay();   // the day whose check-in is happening now
   const lastNight = isActive && !isToday;         // after midnight, before 4am
-  $("today-heading").textContent = lastNight ? "Tonight" : isToday ? "Today" : "Catching up";
+  const todayTitle = $("today-heading");
+  (todayTitle.querySelector(".title-bee__words") || todayTitle).textContent = lastNight ? "Tonight" : isToday ? "Today" : "Catching up";
   $("today-date").textContent = lastNight
     ? `${longDate(state.date)}. It's after midnight, so this is still that night's check-in.`
     : isToday

@@ -117,7 +117,11 @@ def test_range_must_be_allowed(client):
     sign_in(client)
     assert client.get("/api/insights?days=7").status_code == 400
     assert client.get("/api/insights?days=abc").status_code == 400
-    assert client.get("/api/insights?days=365").status_code == 200
+    assert client.get("/api/insights?days=365").status_code == 400  # a year is a custom range now
+    for days in (30, 60, 90):
+        r = client.get(f"/api/insights?days={days}")
+        assert r.status_code == 200 and r.get_json()["range"]["days"] == days
+        assert r.get_json()["range"]["custom"] is False
 
 
 def test_needs_sign_in(client):
@@ -174,6 +178,36 @@ def test_range_limits_days(app, client):
     add_entries(app, "bee@example.com", days=45)
     assert client.get("/api/insights?days=30").get_json()["totals"]["days"] == 30
     assert client.get("/api/insights?days=90").get_json()["totals"]["days"] == 45
+
+
+def test_custom_range(app, client):
+    sign_in(client)
+    add_entries(app, "bee@example.com", days=45)
+    with app.app_context():
+        user = db.session.execute(db.select(User)).scalar_one()
+        today = weather.local_today(user)
+    start, end = today - timedelta(days=40), today - timedelta(days=31)
+    r = client.get(f"/api/insights?start={start.isoformat()}&end={end.isoformat()}")
+    assert r.status_code == 200
+    data = r.get_json()
+    assert data["range"] == {"days": 10, "start": start.isoformat(), "end": end.isoformat(), "custom": True}
+    assert data["totals"]["days"] == 10
+    assert all(start.isoformat() <= p["date"] <= end.isoformat() for p in data["series"])
+    one = today.isoformat()
+    assert client.get(f"/api/insights?start={one}&end={one}").get_json()["totals"]["days"] == 1
+
+
+def test_custom_range_is_checked(app, client):
+    sign_in(client)
+    with app.app_context():
+        today = weather.local_today(db.session.execute(db.select(User)).scalar_one())
+    q = lambda a, b: client.get(f"/api/insights?start={a}&end={b}").status_code
+    assert q(today, today - timedelta(days=1)) == 400                     # start after end
+    assert q(today - timedelta(days=3), today + timedelta(days=1)) == 400  # ends in the future
+    assert q(today - timedelta(days=366), today) == 400                    # more than a year
+    assert q(today - timedelta(days=365), today) == 200                    # a whole year is fine
+    assert q("2026-02-30", today) == 400 and q("soon", today) == 400
+    assert client.get(f"/api/insights?start={today}").status_code == 400  # needs both
 
 
 def test_only_own_data(app, client):
