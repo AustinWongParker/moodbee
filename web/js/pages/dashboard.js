@@ -359,7 +359,7 @@ const WEATHER_GROUPS = [
   { key: "wet", label: "Rain or snow", icon: "rain", kinds: ["rain", "storm", "snow"] },
 ];
 
-function moodBar(icon, label, avg, days, note) {
+function moodBar(icon, label, avg, days, note, tone) {
   const row = el("li", "dash-mw__row");
   const name = el("span", "dash-mw__name");
   if (icon) name.append(weatherIconSvg(icon, 22));
@@ -368,11 +368,8 @@ function moodBar(icon, label, avg, days, note) {
   name.append(words);
   const track = el("span", "dash-mw__track");
   if (days >= MIN_GROUP) {
-    const bar = el("span", "dash-mw__bar");
-    const share = Math.max((avg - 1) / 4, 0.02);  // 1 (mad) at the left edge, 5 (great) at the right
-    bar.style.width = `${share * 100}%`;
-    // The mad-to-great gradient spans the whole track, so where a bar stops shows the colour of that mood.
-    bar.style.backgroundSize = `${100 / share}% 100%`;
+    const bar = el("span", `dash-mw__bar dash-mw__bar--${tone}`);  // coloured like its weather
+    bar.style.width = `${Math.max((avg - 1) / 4, 0.02) * 100}%`;  // 1 (mad) at the left edge, 5 (great) at the right
     track.append(bar);
     const value = el("span", "dash-mw__value");
     value.append(face(avg, 18), `${fmt1(avg)} ${moodWord(avg)}`);
@@ -407,7 +404,7 @@ function renderWeatherStrip() {
   const byKind = el("div", "dash-mw__part");
   byKind.append(el("p", "dash-mw__label", "By kind of day"));
   const kindList = el("ul", "dash-mw__list");
-  for (const g of groups) kindList.append(moodBar(g.icon, g.label, g.avg, g.days));
+  for (const g of groups) kindList.append(moodBar(g.icon, g.label, g.avg, g.days, null, g.key));
   byKind.append(kindList);
 
   // By temperature: the cooler, middle and warmer third of these days
@@ -428,7 +425,7 @@ function renderWeatherStrip() {
       const span = Math.round(toF(lo)) === Math.round(toF(hi)) ? `${Math.round(toF(lo))}°F`
         : `${Math.round(toF(lo))}–${Math.round(toF(hi))}°F`;
       thirds.push({ name: names[i], days: list.length, avg: avgOf(list) });
-      tempList.append(moodBar(null, names[i], avgOf(list), list.length, span));
+      tempList.append(moodBar(null, names[i], avgOf(list), list.length, span, ["cool", "mild", "warm"][i]));
     }
   }
   byTemp.append(tempList);

@@ -143,11 +143,14 @@
 .dash-mw__words { display: flex; flex-direction: column; }
 .dash-mw__words small { color: var(--muted); font-weight: 500; font-size: .75rem; }
 .dash-mw__track { height: .7rem; border-radius: 999px; background: #f3ecda; overflow: hidden; }
-/* Colours of the mood faces, mad to great (img/mad1.png ... great5.png) */
-.dash-mw__bar {
-  display: block; height: 100%; min-width: .7rem; border-radius: 999px;
-  background: linear-gradient(90deg, #eb3134, #ef642d 25%, #ffba31 50%, #c3d842 75%, #78bc4f) left / 100% 100% no-repeat;
-}
+/* Each bar is coloured like its weather: sun gold, clouds grey, rain blue; cooler days blue to warmer red */
+.dash-mw__bar { display: block; height: 100%; min-width: .7rem; border-radius: 999px; }
+.dash-mw__bar--sunny { background: linear-gradient(90deg, #ffe58a, #f5b500); }
+.dash-mw__bar--cloudy { background: linear-gradient(90deg, #dfe3e8, #8d96a3); }
+.dash-mw__bar--wet { background: linear-gradient(90deg, #b9dcff, #2f7fd8); }
+.dash-mw__bar--cool { background: linear-gradient(90deg, #c7ecf5, #3aa0c9); }
+.dash-mw__bar--mild { background: linear-gradient(90deg, #fff0b3, #f2b632); }
+.dash-mw__bar--warm { background: linear-gradient(90deg, #ffd2a8, #e5562b); }
 .dash-mw__value { display: inline-flex; align-items: center; gap: .3rem; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .dash-mw__days { color: var(--muted); font-size: .78rem; text-align: right; white-space: nowrap; }
 @media (max-width: 30rem) {
