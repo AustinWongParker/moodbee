@@ -14,7 +14,8 @@ The logo, the bee and the mood faces were designed by [Adrian Ortiz](https://www
 
 Needs [Python 3.12](https://www.python.org/downloads/).
 
-- `start.bat`: runs moodbee on http://localhost:5100. The first run sets everything up.
+- `uat.bat`: runs the UAT (test) copy on http://localhost:5101. The first run sets everything up.
+  On UAT the sign-in page has "Skip sign-in (UAT only)" for testing; the live site never offers it.
 - Sign in with any email. Locally no real email is sent: the code is in `data/dev-mail.log` and in the server window.
 - Tests: `.venv\Scripts\python -m pip install -r requirements-dev.txt`, then `.venv\Scripts\python -m pytest`.
 

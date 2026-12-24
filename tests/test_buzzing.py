@@ -31,7 +31,9 @@ def add_entry(user, mood=4, note="Lovely day", public=True, hours_ago=1):
     """A check-in saved hours_ago. Its date is a later day (a new one each time, so the user's slots never
     clash), so its slot's usual time is after the save time and the save time is what counts."""
     moment = utcnow() - timedelta(hours=hours_ago)
-    day, slot = moment.date() + timedelta(days=next(_days)), "night"
+    # Count from today, not from the save time: near midnight two save times fall on different days, and
+    # counting from those could give two check-ins of one user the same date and slot.
+    day, slot = utcnow().date() + timedelta(days=next(_days)), "night"
     entry = MoodEntry(user_id=user.id, date=day, slot=slot, mood=mood, note=note, is_public=public,
                       created_at=moment, updated_at=moment)
     db.session.add(entry)

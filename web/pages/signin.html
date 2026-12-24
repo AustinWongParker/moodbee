@@ -36,6 +36,8 @@
                  required maxlength="254" aria-describedby="email-error">
         </div>
         <button class="btn btn--block" type="submit">Email me a code</button>
+        <!-- Test-only "skip sign-in" box: filled in by js/pages/signin.js where the server allows it -->
+        <div class="signin__uat" id="uat-shortcut" hidden></div>
       </form>
 
       <form id="code-form" novalidate hidden>

@@ -20,7 +20,9 @@ leader before changing: `app/models.py` (all tables), `app/auth.py`, `app/securi
 | `scripts/` | One-off tools |
 | `data/` | Private: `.env` keys and the local database. Never committed |
 
-- Start: `start.bat` (local production, port 5100) or `uat.bat` (UAT, port 5101). Set `PORT` to change it.
+- Start: `uat.bat` (UAT, port 5101). Set `PORT` to change it. There is no local production copy: production is Render.
+- UAT sign-in shortcut: on the sign-in page, "Skip sign-in (UAT only)" signs in as `tester@uat.test` (area Austin)
+  or the typed email. `app/api/uat_signin.py` answers 404 in production, with `DATABASE_URL` set, or from another computer.
 - Test: `.venv\Scripts\python -m pip install -r requirements-dev.txt` once, then `.venv\Scripts\python -m pytest`.
 - Database change: edit `app/models.py`, then `.venv\Scripts\flask --app wsgi db migrate -m "what"`, check the new file
   in `app/migrations/versions/`. Servers apply migrations when they start.
@@ -44,9 +46,9 @@ Every change goes to `UAT` first, then to production. Nothing skips UAT, fixes i
 | Branch | Purpose | Folder | Address |
 |---|---|---|---|
 | `UAT` | Testing: all changes and fixes land here first | `C:/Users/wongp/Projects/moodbee-uat` | http://localhost:5101 (`uat.bat`) |
-| `main` | Production: the version people rely on | `C:/Users/wongp/Projects/moodbee` | https://www.moodbee.org (Render, once set up), local copy http://localhost:5100 (`start.bat`) |
+| `main` | Production: what Render runs. Pushing `main` to GitHub deploys it | `C:/Users/wongp/Projects/moodbee` (release only, not run locally) | https://www.moodbee.org (Render) |
 
-Releases only ever fast-forward, so production runs the exact commit tested on UAT.
+Only UAT is run and tested locally. Releases only ever fast-forward, so production runs the exact commit tested on UAT.
 
 `data/` holds keys and private data. Never commit, print, delete or reformat it as part of a task.
 
@@ -77,10 +79,14 @@ The main folder stays on `main`. Work on `UAT` with `git -C <UAT folder>`.
 
 ### Releasing
 
+The user and the leader test together on UAT (http://localhost:5101). Once the user approves, the release goes
+straight to GitHub and Render deploys it. There is no local production step in between.
+
 1. **Check UAT** when the user says it's ready: no half-finished work is on `UAT` (revert it first), the tests pass, and
    it runs without errors. Report the results. Fix problems on `UAT` and check again.
-2. **UAT to production**, only when the user approves that release: run `git merge --ff-only UAT` in the main folder,
-   push `main` if there is a remote, restart what needs it, and check it.
+2. **UAT to production**, only when the user approves that release: in the main folder run `git merge --ff-only UAT`
+   and `git push origin main`. Render deploys `main` on push (migrations run first, see `render.yaml`). Watch for the
+   deploy to finish, then check https://www.moodbee.org: it loads, `/api/meta` says production, sign-in page works.
 3. **If production breaks**, tell the user and offer to revert the release on `main`. After a revert, merge
    `main` back into `UAT` so the branches can fast-forward again.
 
