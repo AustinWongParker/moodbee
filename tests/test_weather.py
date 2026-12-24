@@ -168,8 +168,66 @@ def test_place_search_rounds_and_needs_sign_in(app, client):
     place = r.get_json()["places"][0]
     assert place == {"name": "Leeds, England, United Kingdom", "latitude": 53.8, "longitude": -1.55,
                      "timezone": "Europe/London", "region": "England", "country_code": "GB",
-                     "country_name": "United Kingdom"}
+                     "country_name": "United Kingdom", "signature": place["signature"]}
     assert client.get("/api/insights/places?q=x").status_code == 400
+
+
+def test_area_from_place_search_is_accepted(app, client):
+    app.config["WEATHER_FETCHER"] = FakeFetcher()
+    sign_in(client)
+    place = client.get("/api/insights/places?q=leeds").get_json()["places"][0]
+    location = {"latitude": place["latitude"], "longitude": place["longitude"], "place_name": place["name"],
+                "region": place["region"], "country_code": place["country_code"],
+                "country_name": place["country_name"], "signature": place["signature"]}
+    r = post(client, "/api/me", {"location": location}, method="PATCH")
+    assert r.status_code == 200, r.get_json()
+    assert r.get_json()["user"]["location"] == {
+        "latitude": 53.8, "longitude": -1.55, "place_name": "Leeds, England, United Kingdom", "region": "England",
+        "country_code": "GB", "country_name": "United Kingdom"}
+
+
+@pytest.mark.parametrize("change", [
+    {"place_name": "Anything I like"},
+    {"region": "Somewhere else"},
+    {"country_code": "FR"},
+    {"country_name": "France"},
+    {"latitude": 40.71},
+    {"signature": None},
+    {"signature": "4102444800." + "0" * 64},   # made up, far in the future
+    {"signature": "nonsense"},
+])
+def test_edited_or_forged_area_is_refused(app, client, change):
+    app.config["WEATHER_FETCHER"] = FakeFetcher()
+    sign_in(client)
+    place = client.get("/api/insights/places?q=leeds").get_json()["places"][0]
+    location = {"latitude": place["latitude"], "longitude": place["longitude"], "place_name": place["name"],
+                "region": place["region"], "country_code": place["country_code"],
+                "country_name": place["country_name"], "signature": place["signature"], **change}
+    r = post(client, "/api/me", {"location": location}, method="PATCH")
+    assert r.status_code == 400
+    assert "Search for your town again" in r.get_json()["error"]
+    assert client.get("/api/me").get_json()["user"]["location"] is None
+
+
+def test_area_signature_expires(app, client, monkeypatch):
+    import time
+    app.config["WEATHER_FETCHER"] = FakeFetcher()
+    sign_in(client)
+    place = client.get("/api/insights/places?q=leeds").get_json()["places"][0]
+    later = time.time() + 3 * 60 * 60
+    monkeypatch.setattr(time, "time", lambda: later)
+    location = {"latitude": place["latitude"], "longitude": place["longitude"], "place_name": place["name"],
+                "region": place["region"], "country_code": place["country_code"],
+                "country_name": place["country_name"], "signature": place["signature"]}
+    assert post(client, "/api/me", {"location": location}, method="PATCH").status_code == 400
+
+
+def test_device_location_keeps_only_coordinates(client):
+    sign_in(client)
+    r = post(client, "/api/me", {"location": {"latitude": 30.2672, "longitude": -97.7431}}, method="PATCH")
+    assert r.get_json()["user"]["location"] == {"latitude": 30.27, "longitude": -97.74,
+                                                "place_name": "Near 30.27, -97.74", "region": None,
+                                                "country_code": None, "country_name": None}
 
 
 def test_place_search_failure_is_friendly(app, client):

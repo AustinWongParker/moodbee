@@ -3,9 +3,10 @@
 import { api } from "../api.js";
 import { session } from "../layout.js";
 import { isLateNight, slotAt } from "../slots.js";
+import { offerDeviceZone } from "../tz-prompt.js";
 import { flyAround } from "../bee-flight.js";
 
-await session;
+const user = await session;
 
 const SVG = "http://www.w3.org/2000/svg";
 const FACES = { 1: "mad1", 2: "upset2", 3: "neutral3", 4: "happy4", 5: "great5" };
@@ -60,7 +61,9 @@ function face(mood, size = 20, className = "dash-face") {
   return img;
 }
 
-const currentSlot = () => slotAt();  // same hours as the Today page (js/slots.js)
+// Same hours as the Today page (js/slots.js), on the clock of the account's time zone, which the server's "today" uses.
+let accountZone = null;
+const currentSlot = () => slotAt(new Date(), accountZone);
 
 // --- Weather icons (WMO codes) ------------------------------------------------------------------
 
@@ -175,7 +178,7 @@ function renderHello() {
 
   // After midnight (before 4am) the check-in happening now is last night's, which isn't one of today's three:
   // no circle is "now", and the circles link to today's date explicitly.
-  const lateNight = isLateNight();
+  const lateNight = isLateNight(new Date(), accountZone);
   const now = lateNight ? null : currentSlot();
   const slots = data.today.slots;
   $("today-slots").replaceChildren(...SLOTS.map((s) => {
@@ -525,4 +528,9 @@ window.addEventListener("resize", () => {
   resizeTimer = setTimeout(() => { if (data && data.has_entries) renderCharts(); }, 150);
 });
 
+accountZone = user?.timezone || null;
+offerDeviceZone(user, (zone) => {
+  accountZone = zone;
+  load(Number(document.querySelector('input[name="range"]:checked')?.value) || 30);
+});
 await load(30);

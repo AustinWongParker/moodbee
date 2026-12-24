@@ -210,3 +210,29 @@ def test_last_is_public_follows_most_recent_save(client):
     assert client.get("/api/entries").get_json()["last_is_public"] is False
     post(client, f"/api/entries/{night['id']}", {"is_public": True}, method="PATCH")
     assert client.get("/api/entries").get_json()["last_is_public"] is True
+
+
+def test_two_saves_of_the_same_slot_at_once(app, client, monkeypatch):
+    """The other save lands between our look-up and our insert: ours is saved over it, no error."""
+    from app.api import entries
+    from app.models import MoodEntry, db
+    sign_in(client)
+    today = client.get("/api/entries").get_json()["today"]
+    real_parse_tags = entries.parse_tags
+    raced = []
+
+    def parse_tags_while_another_save_lands(value, user, entry):
+        if not raced:
+            raced.append(True)
+            with db.engine.begin() as conn:
+                conn.execute(db.insert(MoodEntry).values(
+                    user_id=user.id, date=date.fromisoformat(today), slot="morning", mood=2, note="other tab",
+                    is_public=False))
+        return real_parse_tags(value, user, entry)
+
+    monkeypatch.setattr(entries, "parse_tags", parse_tags_while_another_save_lands)
+    r = post(client, "/api/entries", {"date": today, "slot": "morning", "mood": 5, "note": "mine"})
+    assert r.status_code == 200, r.get_json()
+    assert r.get_json()["entry"]["mood"] == 5 and r.get_json()["created"] is False
+    listed = client.get(f"/api/entries?from={today}&to={today}").get_json()["entries"]
+    assert [(e["slot"], e["mood"], e["note"]) for e in listed] == [("morning", 5, "mine")]

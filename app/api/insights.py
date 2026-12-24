@@ -20,6 +20,7 @@ from .. import ai_summary, weather
 from ..auth import current_user, login_required
 from ..extensions import limiter
 from ..models import SLOTS, DailyWeather, MoodEntry, User, db
+from .account import sign_place
 
 bp = Blueprint("insights", __name__, url_prefix="/api/insights")
 
@@ -301,9 +302,15 @@ def places():
     if not 2 <= len(q) <= 80:
         return jsonify(error="Type at least 2 letters of a town or city."), 400
     try:
-        return jsonify(places=weather.geocode(q))
+        found = weather.geocode(q)
     except RuntimeError as err:
         return jsonify(error=str(err)), 502
+    # Signed, so Settings can save one of these as the user's area and nothing else (the name is shown to all).
+    for place in found:
+        place["signature"] = sign_place({"latitude": place["latitude"], "longitude": place["longitude"],
+                                         "place_name": place["name"], "region": place["region"],
+                                         "country_code": place["country_code"], "country_name": place["country_name"]})
+    return jsonify(places=found)
 
 
 @bp.post("/weather/reset")

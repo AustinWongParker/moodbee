@@ -3,6 +3,7 @@
 import { api } from "../api.js";
 import { session } from "../layout.js";
 import { isLateNight, slotAt } from "../slots.js";
+import { offerDeviceZone } from "../tz-prompt.js";
 
 const SLOTS = [
   { key: "morning", label: "Morning", hint: "How did the day start?" },
@@ -44,6 +45,7 @@ const state = {
   date: null, today: null, earliest: null,
   tags: [], categories: [],
   hasArea: false,     // the user has set an area in Settings (needed for the map)
+  aiNotes: false,     // AI summaries are on (Settings), so notes are also read for the user's own summary
   lastPublic: false,  // public/private choice on the most recently saved check-in, preselected on new ones
   entries: {},   // slot -> entry from the API
   drafts: {},    // slot -> { mood, note, tagIds: Set }
@@ -87,11 +89,13 @@ function longDate(iso) {
   });
 }
 
-// The part of the day by the device's clock (see js/slots.js for the hours).
-const currentSlot = () => slotAt();
+// The part of the day on the clock of the account's time zone, the one the server's "today" uses (js/slots.js).
+let accountZone = null;
+const currentSlot = () => slotAt(new Date(), accountZone);
+const lateNight = () => isLateNight(new Date(), accountZone);
 // The day whose check-in is happening now: today, except from midnight to 3:59am, when it's still last night.
 function activeDay() {
-  return isLateNight() ? addDays(state.today, -1) : state.today;
+  return lateNight() ? addDays(state.today, -1) : state.today;
 }
 
 function showError(message) { errorEl.textContent = message || ""; }
@@ -270,6 +274,11 @@ function renderForm(slot, entry) {
   return form;
 }
 
+// With AI summaries turned on (Settings), notes are also read for the user's own summary when they ask for one.
+const privateLine = () => (state.aiNotes
+  ? "Private stays only yours, though your notes are also used for your AI summary when you ask for one."
+  : "Private stays only yours.");
+
 // Private / public: a two-option radio group, so arrow keys switch between them.
 function renderSharing(slot, draft) {
   const hintId = `share-${slot.key}-hint`;
@@ -287,12 +296,12 @@ function renderSharing(slot, draft) {
   const hint = state.hasArea
     ? h("p", { class: "field__hint share__hint", id: hintId,
         text: "Public: your face and note appear anonymously on the What's buzzing map near your area "
-          + "(city or state, never your exact spot) and count toward Community trends. Private stays only yours." })
+          + `(city or state, never your exact spot) and count toward Community trends. ${privateLine()}` })
     : h("p", { class: "field__hint share__hint", id: hintId },
         "Public check-ins only count toward global Community trends, and won't appear on the What's buzzing map "
           + "until you ",
         h("a", { href: "/settings#area-heading", text: "set your area in Settings" }),
-        ". Private stays only yours.");
+        `. ${privateLine()}`);
   return h("fieldset", { class: "share", "aria-describedby": hintId },
     h("legend", { class: "share__legend", text: "Who sees this?" }),
     h("div", { class: "share__options" },
@@ -467,7 +476,7 @@ async function load(date) {
     if (target > state.today) target = state.today;
     if (target < state.earliest) target = state.earliest;
     // No date asked for, between midnight and 3:59am: the check-in happening now is last night's.
-    if (date === LATEST && isLateNight()) target = addDays(state.today, -1);
+    if (date === LATEST && lateNight()) target = addDays(state.today, -1);
     const data = target === date ? first : await api.get(`/entries?from=${target}&to=${target}`);
     state.date = target;
     state.entries = Object.fromEntries(data.entries.map((e) => [e.slot, e]));
@@ -498,6 +507,12 @@ function requestedDate() {
 
 const user = await session;
 state.hasArea = Boolean(user?.location);
+state.aiNotes = user?.ai_summary_opt_in === true;
+accountZone = user?.timezone || null;
+offerDeviceZone(user, (zone) => {
+  accountZone = zone;
+  load(requestedDate() || LATEST);
+});
 const tagData = await api.get("/tags").catch((e) => { showError(e.message); return { tags: [], categories: [] }; });
 state.tags = tagData.tags;
 state.categories = tagData.categories;

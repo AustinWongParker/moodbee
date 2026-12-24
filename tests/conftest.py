@@ -59,6 +59,13 @@ def csrf(client) -> str:
     return cookie.value
 
 
+def signed_place(client, location: dict) -> dict:
+    """An area as the place search hands it out: with the signature PATCH /api/me needs before it saves a name."""
+    from app.api.account import PLACE_FIELDS, sign_place
+    with client.application.app_context():
+        return {**location, "signature": sign_place({f: location.get(f) for f in PLACE_FIELDS})}
+
+
 def post(client, path, json=None, method="POST", **headers):
     headers.setdefault("X-CSRF-Token", csrf(client))
     return client.open(path, method=method, json=json if json is not None else {}, headers=headers)
