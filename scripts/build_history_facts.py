@@ -265,7 +265,7 @@ def main():
         "facts": data,
     }
     text = json.dumps(doc, ensure_ascii=False, indent=1)
-    OUT.write_text(text + "\n", encoding="utf-8")
+    OUT.write_text(text + "\n", encoding="utf-8", newline="\n")  # same bytes on every computer
     total = sum(len(v) for v in data.values())
     print(f"{total} facts for {len(data)} dates -> {OUT.relative_to(ROOT)}")
     counts = sorted(len(v) for v in data.values())
