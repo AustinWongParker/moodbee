@@ -45,7 +45,9 @@ function renderHeader(user, pending = false) {
   if (pending) {
     actions = "";
   } else if (!user && currentPage !== "signin") {
-    actions = '<a class="btn btn--small" href="/signin">Sign in / Sign up</a>';
+    actions = '<a class="btn btn--small btn--ghost" href="/signin">Sign in</a>' +
+      '<a class="btn btn--small btn--honey" href="/signin?new=1"><span class="site-header__long">Create account</span>' +
+      '<span class="site-header__short">Sign up</span></a>';  // phones show the short label (css/base.css)
   } else if (user && isPublic) {
     actions = '<a class="btn btn--small" href="/dashboard">Open moodbee</a>' + logout;
   } else if (user) {

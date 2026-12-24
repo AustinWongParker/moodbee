@@ -102,10 +102,17 @@ html { scroll-padding-top: 5rem; }
 .site-header__logo { display: inline-flex; align-items: center; flex-shrink: 0; }
 .site-header__logo img { height: 2.1rem; width: auto; max-width: none; }
 @media (min-width: 48rem) { .site-header__logo img { height: 2.4rem; } }
-/* Very narrow phones (320px): smaller logo and button so "Sign in / Sign up" still fits on one line */
+/* Phones: "Create account" becomes "Sign up" and the logo shrinks, so both header buttons fit on one line */
+.site-header__short { display: none; }
+@media (max-width: 30rem) {
+  .site-header__long { display: none; }
+  .site-header__short { display: inline; }
+  .site-header__logo img { height: 1.7rem; }
+  .site-header__inner { gap: .75rem; }
+}
 @media (max-width: 22rem) {
-  .site-header__logo img { height: 1.5rem; }
-  .site-header__actions .btn { padding-left: .75rem; padding-right: .75rem; }
+  .site-header__logo img { height: 1.45rem; }
+  .site-header__actions .btn { padding-left: .6rem; padding-right: .6rem; }
 }
 .site-header__actions { margin-left: auto; display: flex; gap: .5rem; align-items: center; flex-shrink: 0; white-space: nowrap; }
 

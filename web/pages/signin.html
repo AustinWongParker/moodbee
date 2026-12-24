@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Sign in or sign up · moodbee</title>
+  <title>Sign in · moodbee</title>
   <meta name="theme-color" content="#f4c430">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/img/icons/apple-touch-icon.png">
@@ -27,8 +27,9 @@
       <img class="signin__bee" src="/img/Moodbee_Logo-01.png" alt="" width="417" height="417">
 
       <form id="email-form" novalidate>
-        <h1>Sign in or sign up</h1>
-        <p class="page__intro">Enter your email and we'll send you a 6-digit code. New here? The same code creates your account.</p>
+        <h1 id="email-heading">Sign in</h1>
+        <p class="page__intro" id="email-intro">Enter your email and we'll send you a 6-digit code.
+          New here? <a href="/signin?new=1">Create an account</a> the same way.</p>
         <div class="alert alert--error" id="email-error" role="alert"></div>
         <div class="field">
           <label for="email">Email</label>
@@ -55,7 +56,7 @@
           <input class="input signin__code" id="code" name="code" type="text" inputmode="numeric"
                  autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required aria-describedby="code-error">
         </div>
-        <button class="btn btn--block" type="submit">Sign in</button>
+        <button class="btn btn--block" type="submit" id="code-submit">Sign in</button>
         <p class="signin__links">
           <button class="link-button" type="button" id="resend">Send a new code</button>
           <button class="link-button" type="button" id="change-email">Use a different email</button>

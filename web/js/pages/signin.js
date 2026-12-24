@@ -10,6 +10,17 @@ const emailError = document.getElementById("email-error");
 const codeError = document.getElementById("code-error");
 const status = document.getElementById("status");
 
+// /signin?new=1 ("Create account"): the same email-code flow, worded for someone new.
+// The server creates the account on the first code either way.
+if (new URLSearchParams(location.search).get("new") === "1") {
+  document.title = "Create account · moodbee";
+  document.getElementById("email-heading").textContent = "Create your account";
+  document.getElementById("email-intro").innerHTML =
+    'Enter your email and we\'ll send you a 6-digit code to create your account. No password needed. ' +
+    'Already have one? <a href="/signin">Sign in</a> instead.';
+  document.getElementById("code-submit").textContent = "Create my account";
+}
+
 // Only follow ?next= to a page on this site. The browser parses it, so tricks a pattern would miss
 // (tabs or newlines inside "//", backslashes, "/\t/evil.example") can't lead to another site.
 function nextUrl() {

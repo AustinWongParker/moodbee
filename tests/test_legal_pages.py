@@ -79,7 +79,11 @@ def test_donation_url_from_environment(tmp_path, monkeypatch):
     assert client.get("/api/meta").get_json()["donation_url"] == "https://ko-fi.example/moodbee"
 
 
-def test_header_button_says_sign_in_or_sign_up():
+def test_header_has_sign_in_and_create_account():
     layout = (config.WEB_DIR / "js" / "layout.js").read_text(encoding="utf-8")
-    assert 'href="/signin">Sign in / Sign up</a>' in layout
+    assert 'href="/signin">Sign in</a>' in layout
+    assert 'href="/signin?new=1"><span class="site-header__long">Create account</span>' in layout
+    assert '<span class="site-header__short">Sign up</span>' in layout
+    signin = (config.WEB_DIR / "js" / "pages" / "signin.js").read_text(encoding="utf-8")
+    assert '.get("new") === "1"' in signin and "Create your account" in signin
     assert "No password to remember" not in page_text("landing")
