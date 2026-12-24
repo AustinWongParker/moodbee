@@ -155,12 +155,13 @@ function renderCard(slot, isNow) {
     id: `slot-${slot.key}`,
     "aria-labelledby": headingId,
   });
-  // Folded, the header still says how that check-in went: its face, or "Not yet".
+  // Folded, the header still says how that check-in went: its face and mood. Nothing for an empty one (no
+  // Done pill already says so); the empty span keeps the chevron on the right.
   const status = entry
     ? h("span", { class: "slot__toggle-status" },
         h("img", { class: "slot__toggle-face", src: faceSrc(entry.mood), alt: "", width: 28, height: 28 }),
         h("span", { text: mood(entry.mood).label }))
-    : h("span", { class: "slot__toggle-status slot__toggle-status--empty", text: "Not yet" });
+    : h("span", { class: "slot__toggle-status", "aria-hidden": "true" });
   const toggleBtn = h("button", {
     class: "slot__toggle", type: "button", id: `slot-${slot.key}-toggle`,
     "aria-expanded": open ? "true" : "false", "aria-controls": bodyId, onclick: () => toggle(slot.key),
@@ -474,9 +475,8 @@ async function load(date) {
     state.editing = {};
     state.addingTag = {};
     state.open = {};
-    const linked = /^#slot-(morning|afternoon|night)$/.exec(location.hash);
-    if (linked) {  // arriving from the dashboard: open the one asked for, instead of the clock's one
-      for (const s of SLOTS) state.open[s.key] = s.key === linked[1];
+    if (arrivedFor) {  // arriving from the dashboard: open the one asked for, instead of the clock's one
+      for (const s of SLOTS) state.open[s.key] = s.key === arrivedFor;
     }
     render();
   } catch (e) {
@@ -485,6 +485,11 @@ async function load(date) {
 }
 
 const LATEST = "9999-12-31";  // "no date asked for": the server answers with today
+
+// Arriving from the dashboard with #slot-morning (etc.) opens that card, for this visit only: the link is taken
+// out of the address at once, so reloading the page (or coming back to it later) opens the clock's card again.
+let arrivedFor = /^#slot-(morning|afternoon|night)$/.exec(location.hash)?.[1] ?? null;
+if (arrivedFor) history.replaceState(history.state, "", location.pathname + location.search);
 
 function requestedDate() {
   const d = new URLSearchParams(location.search).get("date");
@@ -508,7 +513,8 @@ await load(requestedDate() || LATEST);
 
 // Arriving from the dashboard with #slot-morning (etc.): the cards are drawn by script, so the browser
 // couldn't jump there itself. Scroll to that check-in and put the keyboard on its first face.
-const target = /^#slot-(morning|afternoon|night)$/.test(location.hash) && document.querySelector(location.hash);
+const target = arrivedFor && document.getElementById(`slot-${arrivedFor}`);
+arrivedFor = null;  // used up: changing the day later opens by the clock
 if (target) {
   target.scrollIntoView({ block: "start" });
   target.querySelector(".slot__body input, .slot__body button")?.focus({ preventScroll: true });
