@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Privacy policy · moodbee</title>
+  <meta name="description" content="What moodbee collects, why, who else sees it, and how to export or delete it.">
+  <meta name="theme-color" content="#f4c430">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/img/icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="moodbee">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="icon" href="/img/bee-32-img.png">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/pages/privacy.css">
+  <script type="module" src="/js/layout.js"></script>
+</head>
+<body data-page="privacy" data-auth="public">
+  <!-- moodbee:banner -->
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header" id="site-header"></header>
+
+  <main id="main" class="page legal">
+    <h1>Privacy policy</h1>
+    <p class="legal__updated">Last updated 23 December 2026</p>
+    <p class="page__intro">moodbee is a mood diary, so what you write here can say a lot about your health and your
+      life. This page explains, in plain words, what moodbee keeps, why, who else ever sees any of it, and how you
+      stay in control. The short version: your diary is yours, there are no ads and no trackers, and nothing is
+      sold.</p>
+
+    <nav class="card legal__toc" aria-label="On this page">
+      <ul>
+        <li><a href="#collect">What moodbee keeps</a></li>
+        <li><a href="#use">What it's used for</a></li>
+        <li><a href="#others">Who else sees it</a></li>
+        <li><a href="#cookies">Cookies and your device</a></li>
+        <li><a href="#keep">How long it's kept</a></li>
+        <li><a href="#control">Your choices and rights</a></li>
+        <li><a href="#health-data">Consumer health data (Washington and similar laws)</a></li>
+        <li><a href="#gdpr">If you live in the UK, EU or EEA</a></li>
+        <li><a href="#payments">Paying or giving to moodbee</a></li>
+        <li><a href="#other">Children, security and changes</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ul>
+    </nav>
+
+    <section class="card" id="collect" aria-labelledby="collect-heading">
+      <h2 id="collect-heading">What moodbee keeps</h2>
+      <dl class="legal__list">
+        <dt>Your email address</dt>
+        <dd>To sign you in with a one-time code. There is no password. Sign-in codes are stored only as a
+          scrambled hash and stop working after 10 minutes.</dd>
+
+        <dt>Your diary</dt>
+        <dd>Each check-in's mood face, time of day, date, note and tags, and the tags you create.</dd>
+
+        <dt>Your rough area, if you set one</dt>
+        <dd>The town you pick in Settings, stored rounded to about 1 km, never your exact position. It is used
+          for your local weather and, only for check-ins you share, to place them on the map near your town.</dd>
+
+        <dt>Weather</dt>
+        <dd>A daily summary of the weather in your rough area (temperatures, rain, cloud, sunshine).</dd>
+
+        <dt>Settings</dt>
+        <dd>Your time zone, whether AI summaries are on, whether animations are on.</dd>
+
+        <dt>AI summaries, if you turn them on</dt>
+        <dd>The summaries written for you, so you can read them again.</dd>
+
+        <dt>Signed-in devices</dt>
+        <dd>For each place you're signed in: when it started, when it was last used, and the browser's name as it
+          reports it (or "phone app"). Sessions are stored as a hash, so a database leak couldn't sign anyone in.</dd>
+
+        <dt>Limits against abuse</dt>
+        <dd>To stop people guessing codes or sending floods of emails, moodbee counts recent code requests and wrong
+          codes per email address, stored as a scrambled key, not the address, and deleted after a day. Short-term
+          limits per internet address are kept in memory only and vanish when the server restarts.</dd>
+      </dl>
+      <p>moodbee does not ask for your name, birthday, contacts, photos or exact location, and doesn't keep logs of
+        what you read or click.</p>
+    </section>
+
+    <section class="card" id="use" aria-labelledby="use-heading">
+      <h2 id="use-heading">What it's used for</h2>
+      <ul>
+        <li>To run moodbee for you: save your check-ins, show your calendar and Insights, fetch your weather and,
+          when you ask, write your AI summary.</li>
+        <li>To show check-ins you chose to share on What's buzzing and in Community trends, without your name or
+          email and only near your town.</li>
+        <li>To keep moodbee safe: sign-in limits, blocking bots, fixing errors.</li>
+        <li>To email you sign-in codes and, if you become a supporter, a reminder before a yearly renewal.</li>
+      </ul>
+      <p>moodbee never uses your diary for advertising, never sells or rents it, never shares it with data brokers,
+        and doesn't use it to train AI models.</p>
+    </section>
+
+    <section class="card" id="others" aria-labelledby="others-heading">
+      <h2 id="others-heading">Who else sees it</h2>
+      <p>Only these services, each for one job, and each only what that job needs:</p>
+      <dl class="legal__list">
+        <dt>Render (hosting)</dt>
+        <dd>The servers and database moodbee runs on, in the United States.</dd>
+
+        <dt>Cloudflare (network and bot check)</dt>
+        <dd>Traffic to moodbee passes through Cloudflare, which sees your internet address. When the sign-in form
+          shows an "I'm human" check, it is Cloudflare Turnstile; that check runs only on the sign-in page.</dd>
+
+        <dt>Resend (email)</dt>
+        <dd>Delivers sign-in codes and other moodbee emails. It gets your email address and the message.</dd>
+
+        <dt>Open-Meteo (weather and place search)</dt>
+        <dd>moodbee's server asks Open-Meteo for the weather at your rounded area, and passes on the town name you
+          type when searching for one. Open-Meteo never gets your email or anything that names you.</dd>
+
+        <dt>Anthropic (AI summaries, only if you turn them on)</dt>
+        <dd>Only when AI summaries are on in Settings and you press the button, the moods, times of day, tags,
+          notes and weather of the period are sent to
+          <a href="https://www.anthropic.com/legal/privacy" rel="noopener">Anthropic</a> to write your summary.
+          Your email and name are never sent. While the switch is off, nothing is sent. You can switch it off at
+          any time.</dd>
+
+        <dt>Stripe (payments, only if you pay or give)</dt>
+        <dd>See <a href="#payments">Paying or giving to moodbee</a>. Stripe never gets your diary.</dd>
+
+        <dt>Everyone, for check-ins you share</dt>
+        <dd>A check-in you mark as shared shows its face and note on the What's buzzing map and counts in Community
+          trends, with no name or email, placed only near your town (about 10 km). Everything else stays
+          private.</dd>
+      </dl>
+      <p>moodbee would only hand over data if the law required it, and would tell you unless the law forbids that.</p>
+    </section>
+
+    <section class="card" id="cookies" aria-labelledby="cookies-heading">
+      <h2 id="cookies-heading">Cookies and your device</h2>
+      <p>moodbee uses two cookies, both needed for the site to work, and no advertising or analytics cookies at
+        all:</p>
+      <ul>
+        <li><strong>Session cookie</strong>: keeps you signed in for up to 30 days (180 days in the phone app).</li>
+        <li><strong>Security cookie</strong> (<code>mb_csrf</code>): stops other websites from acting as you.</li>
+      </ul>
+      <p>Your browser also remembers a few choices on your device only (for example whether you closed the "install
+        moodbee" tip), and keeps a copy of moodbee's own files so it opens without a connection.</p>
+    </section>
+
+    <section class="card" id="keep" aria-labelledby="keep-heading">
+      <h2 id="keep-heading">How long it's kept</h2>
+      <ul>
+        <li>Your account and diary: until you delete them.</li>
+        <li>A check-in you delete is deleted at once. Deleting your account deletes everything in it at once:
+          check-ins, notes, tags, weather, summaries, sessions and sign-in codes.</li>
+        <li>Sign-in codes: 10 minutes. Abuse limits: 24 hours. Sessions: until they expire or you sign out.</li>
+        <li>The hosting provider's database backups may still hold deleted data for a short time until they are
+          replaced.</li>
+        <li>Payment records (if you pay or give) are kept by Stripe for as long as tax and financial laws require.</li>
+      </ul>
+    </section>
+
+    <section class="card" id="control" aria-labelledby="control-heading">
+      <h2 id="control-heading">Your choices and rights</h2>
+      <p>Wherever you live, you can:</p>
+      <ul>
+        <li><strong>See and download</strong> everything moodbee holds about you: Settings, <em>Export my data</em>.</li>
+        <li><strong>Correct</strong> it: edit any check-in, tag, area or setting.</li>
+        <li><strong>Delete</strong> it: delete a check-in, or your whole account, from Settings.</li>
+        <li><strong>Withdraw consent</strong>: turn off AI summaries, stop sharing check-ins, or remove your area
+          at any time. That stops future use; it doesn't undo a summary already written.</li>
+        <li><strong>Ask</strong> a question or make a request by <a href="#contact">contacting moodbee</a>. You'll
+          get an answer within 30 days, often much sooner, and it's free.</li>
+      </ul>
+      <p>moodbee will never treat you differently, or charge you more, because you used any of these rights.</p>
+    </section>
+
+    <section class="card" id="health-data" aria-labelledby="health-heading">
+      <h2 id="health-heading">Consumer health data privacy policy</h2>
+      <p>Some US states, including Washington (My Health My Data Act), Nevada and Connecticut, treat information
+        about your mental and emotional health as "consumer health data". Your moods and notes may count, so this
+        section applies to them, wherever you live.</p>
+      <dl class="legal__list">
+        <dt>What health data moodbee collects</dt>
+        <dd>Your mood check-ins, notes and tags, and the AI summaries written from them if you ask for any.
+          Moodbee can also infer patterns from them (for example on your Insights page).</dd>
+
+        <dt>Where it comes from</dt>
+        <dd>Only from you, as you write your diary.</dd>
+
+        <dt>Why it's collected and how it's used</dt>
+        <dd>Only to provide the diary you asked for: saving check-ins, showing your calendar and Insights, and,
+          if you choose, writing AI summaries and showing check-ins you share.</dd>
+
+        <dt>Your consent</dt>
+        <dd>By writing a check-in you ask moodbee to keep it for you. Anything beyond that needs a separate
+          choice from you: sending notes to Anthropic needs the AI summary switch turned on, and showing a
+          check-in to others needs you to mark that check-in as shared. Both are off until you turn them on.</dd>
+
+        <dt>Who it's shared with</dt>
+        <dd>Anthropic, only for AI summaries you turned on and asked for; Render, which stores it for moodbee;
+          and, for check-ins you share, everyone, anonymously and near your town only. No one else.</dd>
+
+        <dt>Selling</dt>
+        <dd>moodbee does not sell consumer health data, and never will.</dd>
+
+        <dt>Your rights</dt>
+        <dd>To confirm whether moodbee has your health data, see it, get a list of everyone it was shared with,
+          have it deleted, and withdraw consent, all as described in
+          <a href="#control">Your choices and rights</a>. If moodbee says no to a request, you can appeal by
+          replying to that answer; if the appeal is turned down too, you can contact your state's Attorney
+          General (in Washington, <a href="https://www.atg.wa.gov/file-complaint" rel="noopener">atg.wa.gov</a>).</dd>
+      </dl>
+    </section>
+
+    <section class="card" id="gdpr" aria-labelledby="gdpr-heading">
+      <h2 id="gdpr-heading">If you live in the UK, EU or EEA</h2>
+      <p>moodbee is free to use worldwide, so data protection law such as the GDPR and UK GDPR can apply to you.
+        moodbee is the "controller" of your data.</p>
+      <ul>
+        <li><strong>Why moodbee may use it (legal basis):</strong> to provide the diary you signed up for
+          (contract), to keep the service safe (legitimate interests), and your explicit consent for health data
+          and for the optional features: AI summaries and shared check-ins.</li>
+        <li><strong>Your extra rights:</strong> besides those above, you can object to or ask moodbee to restrict
+          some uses, and get your data in a portable format (the export).</li>
+        <li><strong>International transfers:</strong> moodbee's servers, and the services listed above, are in the
+          United States. Data sent there is protected by those services' contract terms.</li>
+        <li><strong>Complaints:</strong> you can complain to your local data protection authority, though please
+          talk to moodbee first.</li>
+      </ul>
+    </section>
+
+    <section class="card" id="payments" aria-labelledby="payments-heading">
+      <h2 id="payments-heading">Paying or giving to moodbee</h2>
+      <p>moodbee is free. If supporter plans or gifts are offered (at first for US billing addresses only), payment
+        happens on Stripe's own checkout page. Stripe gets your email, card details, billing address and the
+        amount; moodbee never sees your card number, and Stripe never gets your diary. Stripe uses this to
+        process the payment and prevent fraud, under its own
+        <a href="https://stripe.com/privacy" rel="noopener">privacy policy</a>. moodbee keeps only whether you're
+        a supporter, your plan and its renewal date.</p>
+    </section>
+
+    <section class="card" id="other" aria-labelledby="other-heading">
+      <h2 id="other-heading">Children, security and changes</h2>
+      <ul>
+        <li>moodbee is not for children under 13 (or under 16 where local law requires), and doesn't knowingly
+          keep their data. If you think a child has an account, get in touch and it will be deleted.</li>
+        <li>moodbee protects your data with encrypted connections, hashed codes and sessions, strict limits on
+          sign-in attempts, and no third-party scripts on diary pages. No service is perfectly safe; if a breach
+          ever affected your data, moodbee would tell you as the law requires.</li>
+        <li>If this policy changes in a way that matters, moodbee will say so on the site, and by email for big
+          changes, before the change applies. The date at the top shows the latest version.</li>
+      </ul>
+    </section>
+
+    <section class="card" id="contact" aria-labelledby="contact-heading">
+      <h2 id="contact-heading">Contact</h2>
+      <!-- DRAFT: the owner's legal name and a privacy contact email must be added before launch. -->
+      <p>moodbee is run by an independent developer in the United States. Contact details for privacy questions
+        and requests will be added here before moodbee takes payments.</p>
+      <p>See also the <a href="/terms">terms of use</a>.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer" id="site-footer"></footer>
+</body>
+</html>

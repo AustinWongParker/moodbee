@@ -27,8 +27,9 @@
       <img class="signin__bee" src="/img/Moodbee_Logo-01.png" alt="" width="417" height="417">
 
       <form id="email-form" novalidate>
-        <h1>Sign in or sign up</h1>
-        <p class="page__intro">Enter your email and we'll send you a 6-digit code. New here? The same code creates your account.</p>
+        <h1 id="email-heading">Sign in</h1>
+        <p class="page__intro" id="email-intro">Enter your email and we'll send you a 6-digit code.
+          New here? <a href="/signin?new=1">Create an account</a> the same way.</p>
         <div class="alert alert--error" id="email-error" role="alert"></div>
         <div class="field">
           <label for="email">Email</label>
@@ -38,6 +39,8 @@
         <!-- Cloudflare Turnstile "I'm human" check: filled in by js/pages/signin.js when the server turns it on -->
         <div class="signin__check" id="human-check" hidden></div>
         <button class="btn btn--block" type="submit">Email me a code</button>
+        <p class="signin__legal">By signing up you agree to the <a href="/terms">terms of use</a>. Your diary is
+          private: read how in the <a href="/privacy">privacy policy</a>.</p>
         <!-- Test-only "skip sign-in" box: filled in by js/pages/signin.js where the server allows it -->
         <div class="signin__uat" id="uat-shortcut" hidden></div>
       </form>
@@ -53,7 +56,7 @@
           <input class="input signin__code" id="code" name="code" type="text" inputmode="numeric"
                  autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required aria-describedby="code-error">
         </div>
-        <button class="btn btn--block" type="submit">Sign in</button>
+        <button class="btn btn--block" type="submit" id="code-submit">Sign in</button>
         <p class="signin__links">
           <button class="link-button" type="button" id="resend">Send a new code</button>
           <button class="link-button" type="button" id="change-email">Use a different email</button>

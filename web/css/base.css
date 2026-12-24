@@ -102,6 +102,18 @@ html { scroll-padding-top: 5rem; }
 .site-header__logo { display: inline-flex; align-items: center; flex-shrink: 0; }
 .site-header__logo img { height: 2.1rem; width: auto; max-width: none; }
 @media (min-width: 48rem) { .site-header__logo img { height: 2.4rem; } }
+/* Phones: "Create account" becomes "Sign up" and the logo shrinks, so both header buttons fit on one line */
+.site-header__short { display: none; }
+@media (max-width: 30rem) {
+  .site-header__long { display: none; }
+  .site-header__short { display: inline; }
+  .site-header__logo img { height: 1.7rem; }
+  .site-header__inner { gap: .75rem; }
+}
+@media (max-width: 22rem) {
+  .site-header__logo img { height: 1.45rem; }
+  .site-header__actions .btn { padding-left: .6rem; padding-right: .6rem; }
+}
 .site-header__actions { margin-left: auto; display: flex; gap: .5rem; align-items: center; flex-shrink: 0; white-space: nowrap; }
 
 /* App navigation: bottom tab bar on phones, inline in the header on wider screens */
@@ -175,6 +187,7 @@ body.has-tabbar { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bot
   display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; align-items: center;
 }
 .site-footer a { color: var(--muted); }
+.site-footer__credit { margin-left: auto; }  /* right side; on phones its own line (below) */
 
 /* Buttons */
 .btn {
@@ -247,6 +260,7 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
   .input { min-height: 2.75rem; }
   .site-header__logo { min-height: 2.75rem; }
   .site-footer a { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; min-width: 2.75rem; }
+  .site-footer__credit { margin-left: 0; flex-basis: 100%; }
 }
 
 /* "Add moodbee to your home screen" hint (js/pwa.js) */

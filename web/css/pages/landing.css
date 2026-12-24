@@ -25,7 +25,6 @@
 .hero__actions { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.25rem 0 .75rem; }
 .hero__actions .btn--honey { background: var(--charcoal-900); color: var(--honey-500); }
 .hero__actions .btn--honey:hover { background: var(--charcoal-800); color: var(--honey-400); }
-.hero__small { font-size: .9rem; color: var(--charcoal-800); margin: 0; }
 .hero__bee {
   width: 11rem; justify-self: center; order: -1;
   /* a cream disc behind the bee, so its yellow body stands out from the yellow hero */

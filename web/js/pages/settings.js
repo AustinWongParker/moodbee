@@ -3,6 +3,7 @@
 import { api } from "../api.js";
 import { session } from "../layout.js";
 import { setAnimationsOff } from "../motion.js";
+import { showDonation } from "../donate.js";
 
 const errorBox = document.getElementById("settings-error");
 const status = document.getElementById("status");
@@ -15,6 +16,8 @@ function fail(err) {
 function say(text) {
   status.textContent = text;
 }
+
+showDonation();
 
 let user = await session;
 if (user) document.getElementById("account-email").textContent = user.email;

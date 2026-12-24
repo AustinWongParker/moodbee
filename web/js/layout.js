@@ -43,7 +43,9 @@ function renderHeader(user, pending = false) {
   if (pending) {
     actions = "";
   } else if (!user && currentPage !== "signin") {
-    actions = '<a class="btn btn--small" href="/signin">Sign in</a>';
+    actions = '<a class="btn btn--small btn--ghost" href="/signin">Sign in</a>' +
+      '<a class="btn btn--small btn--honey" href="/signin?new=1"><span class="site-header__long">Create account</span>' +
+      '<span class="site-header__short">Sign up</span></a>';  // phones show the short label (css/base.css)
   } else if (user && isPublic) {
     actions = '<a class="btn btn--small" href="/dashboard">Open moodbee</a>' + logout;
   } else if (user) {
@@ -97,7 +99,10 @@ function renderFooter() {
       <span>moodbee</span>
       <a href="/about">About</a>
       <a href="/about#credits">Credits and data sources</a>
-      <span>Bee artwork by Adrian Ortiz</span>
+      <a href="/privacy">Privacy</a>
+      <a href="/privacy#health-data">Consumer health data</a>
+      <a href="/terms">Terms</a>
+      <span class="site-footer__credit">Bee artwork by Adrian Ortiz</span>
     </div>`;
 }
 

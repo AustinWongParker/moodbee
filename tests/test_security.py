@@ -205,7 +205,7 @@ def test_unknown_or_unsafe_pages_404(client):
     assert client.get("/js/../../app/config.py").status_code == 404
 
 
-@pytest.mark.parametrize("env,expected", [("dev", "Local"), ("uat", "UAT: test environment")])
+@pytest.mark.parametrize("env,expected", [("dev", "UAT"), ("uat", "UAT")])
 def test_banner_outside_production(tmp_path, env, expected):
     app = make_app(tmp_path, MOODBEE_ENV=env)
     html = app.test_client().get("/").get_data(as_text=True)
@@ -224,11 +224,62 @@ def test_banner_never_in_production(tmp_path):
 
 def test_banner_text_counts_commits(monkeypatch):
     from app import banner
-    monkeypatch.setattr(banner, "commits_ahead_of_main", lambda: 3)
-    assert banner.banner_text("uat") == "UAT: test environment, 3 commits ahead of main"
-    monkeypatch.setattr(banner, "commits_ahead_of_main", lambda: 1)
-    assert banner.banner_text("uat") == "UAT: test environment, 1 commit ahead of main"
+    monkeypatch.setattr(banner, "commits_ahead_of_live", lambda: 7)
+    assert banner.banner_text("uat") == "UAT · 7 commits ahead of live"
+    monkeypatch.setattr(banner, "commits_ahead_of_live", lambda: 1)
+    assert banner.banner_text("uat") == "UAT · 1 commit ahead of live"
+    monkeypatch.setattr(banner, "commits_ahead_of_live", lambda: 0)
+    assert banner.banner_text("uat") == "UAT · 0 commits ahead of live"
+    assert banner.banner_text("dev") == "UAT · 0 commits ahead of live"  # local copies show the same banner
     assert banner.banner_text("production") is None
+
+
+def test_banner_counts_against_origin_main_then_main(monkeypatch):
+    from app import banner
+    asked = []
+
+    def fake_count(ref):
+        asked.append(ref)
+        return None if ref == "origin/main" else 4
+
+    monkeypatch.setattr(banner, "_git_count", fake_count)
+    assert banner.commits_ahead_of_live() == 4 and asked == ["origin/main", "main"]
+
+
+def test_banner_without_git_falls_back(monkeypatch):
+    from app import banner
+
+    def no_git(*args, **kwargs):
+        raise FileNotFoundError("git")
+
+    monkeypatch.setattr(banner.subprocess, "run", no_git)
+    monkeypatch.delenv("RENDER_GIT_COMMIT", raising=False)
+    assert banner.banner_text("uat") == "UAT"
+    monkeypatch.setenv("RENDER_GIT_COMMIT", "0123456789abcdef")
+    assert banner.banner_text("uat") == "UAT · version 0123456"
+
+
+def test_banner_error_never_stops_start(monkeypatch, tmp_path):
+    from app import banner
+
+    def broken():
+        raise RuntimeError("odd git")
+
+    monkeypatch.setattr(banner, "commits_ahead_of_live", broken)
+    monkeypatch.delenv("RENDER_GIT_COMMIT", raising=False)
+    app = make_app(tmp_path, MOODBEE_ENV="uat")
+    assert app.test_client().get("/api/meta").get_json()["banner"] == "UAT"
+
+
+def test_banner_is_worked_out_once_at_start(monkeypatch, tmp_path):
+    from app import banner
+    calls = []
+    monkeypatch.setattr(banner, "commits_ahead_of_live", lambda: calls.append(1) or 2)
+    client = make_app(tmp_path, MOODBEE_ENV="uat").test_client()
+    for _ in range(3):
+        client.get("/")
+        client.get("/api/meta")
+    assert len(calls) == 1
 
 
 # --- Config -------------------------------------------------------------------------------------
