@@ -21,7 +21,7 @@ kbd { font-family: ui-monospace, monospace; background: var(--surface); border: 
   width: 100%; text-align: left; font: inherit; cursor: pointer; padding: .6rem .8rem; min-height: 2.75rem;
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); color: inherit;
 }
-.settings-place:hover { background: var(--honey-100); border-color: var(--honey-400); }
+.settings-place:hover, .settings-place:focus-visible { background: var(--honey-100); border-color: var(--honey-400); }
 .settings-places__empty { color: var(--muted); }
 .settings-section select.input { max-width: 22rem; }
 .settings-note {
