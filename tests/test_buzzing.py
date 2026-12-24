@@ -82,7 +82,7 @@ def test_no_personal_data_and_coarse_location(app, client):
     assert "private.person" not in text and "example.com" not in text
     for p in data["points"]:
         assert set(p) == {"lat", "lon", "mood", "face", "slot", "note", "minutes_ago", "place", "region",
-                          "country_code", "simulated"}
+                          "country_code", "simulated", "hive"}
         assert p["place"] == "Austin, Texas"
         # Within the jitter of the 0.1° grid point, never the real spot.
         assert abs(p["lat"] - 30.3) <= buzzing.JITTER + 1e-9
@@ -177,3 +177,126 @@ def test_long_notes_are_shortened(app, client):
         db.session.commit()
     note = get(client).get_json()["points"][0]["note"]
     assert len(note) == buzzing.NOTE_PREVIEW and note.endswith("…")
+
+
+# --- Heat map and hives ---
+
+def test_hex_cells_round_trip():
+    """Every place falls in the hexagon whose corners surround it, and neighbours are size degrees apart."""
+    for lat, lon in ((30.3, -97.7), (51.5, -0.1), (-33.9, 151.2), (0.0, 0.0)):
+        for size in buzzing.HEAT_SIZES:
+            q, r = buzzing.hex_cell(lat, lon, size)
+            ring = buzzing.hex_ring(q, r, size)
+            lats = [c[0] for c in ring]
+            lons = [c[1] for c in ring]
+            assert min(lats) <= lat <= max(lats) and min(lons) <= lon <= max(lons)
+    assert buzzing.hex_cell(0, 0, 1) != buzzing.hex_cell(0, 1.01, 1)
+
+
+def heat_cells(data, size):
+    return next(level["cells"] for level in data["heat"]["levels"] if level["size"] == size)
+
+
+def test_heat_hides_cells_with_few_users(app, client):
+    sign_in(client)
+    with app.app_context():
+        # Two people in London check in a lot: still too few users to light up.
+        for i in range(2):
+            user = add_user(f"lon{i}@example.com", LONDON)
+            for h in range(1, 9):
+                add_entry(user, hours_ago=h)
+        # Three people in Denver, once each: enough.
+        for i in range(3):
+            add_entry(add_user(f"den{i}@example.com", DENVER))
+        db.session.commit()
+    data = get(client).get_json()
+    assert data["heat"]["min_bees"] == 3
+    for size in buzzing.HEAT_SIZES:
+        cells = heat_cells(data, size)
+        assert len(cells) == 1, size
+        assert cells[0]["bees"] == 3 and cells[0]["checkins"] == 3
+        lats = [c[0] for c in cells[0]["ring"]]
+        assert min(lats) <= 39.7 <= max(lats)  # it's Denver's cell, not London's
+
+
+def test_hive_needs_more_than_ten_users_not_check_ins(app, client):
+    sign_in(client)
+    with app.app_context():
+        # Austin: 11 different users. Dallas: 10 users with 4 check-ins each (40 check-ins, still no hive).
+        for i in range(11):
+            add_entry(add_user(f"aus{i}@example.com", AUSTIN), mood=5 if i < 6 else 2, note=f"austin {i}",
+                      hours_ago=1 + i)
+        for i in range(10):
+            user = add_user(f"dal{i}@example.com", DALLAS)
+            for h in range(1, 5):
+                add_entry(user, hours_ago=h)
+        db.session.commit()
+    data = get(client).get_json()
+    assert data["hive_min_bees"] == 11
+    assert [h["place"] for h in data["hives"]] == ["Austin, Texas"]
+    hive = data["hives"][0]
+    assert hive["bees"] == 11 and hive["checkins"] == 11
+    assert hive["mix"] == {"1": 0, "2": 5, "3": 0, "4": 0, "5": 6}
+    assert hive["mood"] == round((6 * 5 + 5 * 2) / 11, 1) and hive["face"] == "happy4"
+    assert [n["note"] for n in hive["notes"]] == [f"austin {i}" for i in range(buzzing.HIVE_NOTES)]  # newest first
+    assert abs(hive["lat"] - 30.3) < 0.01 and abs(hive["lon"] - -97.7) < 0.01
+    # Austin's points know their hive; Dallas's don't have one.
+    by_place = {}
+    for p in data["points"]:
+        by_place.setdefault(p["place"], set()).add(p["hive"])
+    assert by_place == {"Austin, Texas": {hive["id"]}, "Dallas, Texas": {None}}
+
+
+def test_hives_and_heat_have_no_personal_data(app, client):
+    sign_in(client)
+    with app.app_context():
+        for i in range(12):
+            user = add_user(f"secret.bee{i}@example.com", dict(AUSTIN, latitude=30.2849, longitude=-97.7341))
+            add_entry(user, note="shared note")
+            add_entry(user, note="private note", public=False)
+        db.session.commit()
+    data = get(client).get_json()
+    text = str({"heat": data["heat"], "hives": data["hives"]})
+    assert "secret.bee" not in text and "example.com" not in text and "private note" not in text
+    assert "30.2849" not in text and "-97.7341" not in text
+    hive = data["hives"][0]
+    assert set(hive) == {"id", "place", "country_code", "lat", "lon", "bees", "checkins", "mood", "face", "mix",
+                         "notes", "simulated_bees"}
+    for note in hive["notes"]:
+        assert set(note) == {"mood", "face", "slot", "note", "minutes_ago", "simulated"}
+    for level in data["heat"]["levels"]:
+        for cell in level["cells"]:
+            assert set(cell) == {"ring", "checkins", "bees"}
+
+
+def test_hives_and_heat_follow_scope_and_time(app, client):
+    sign_in(client)
+    set_viewer(app, "bee@example.com", DENVER)
+    with app.app_context():
+        for i in range(11):
+            add_entry(add_user(f"aus{i}@example.com", AUSTIN), hours_ago=48)   # this week, not today
+        for i in range(11):
+            add_entry(add_user(f"lon{i}@example.com", LONDON))
+        db.session.commit()
+    places = lambda **kw: [h["place"] for h in get(client, **kw).get_json()["hives"]]  # noqa: E731
+    cells = lambda **kw: len(heat_cells(get(client, **kw).get_json(), 1))  # noqa: E731
+    assert places(scope="global", hours=24) == ["London, England"]
+    assert places(scope="global", hours=168) == ["Austin, Texas", "London, England"]
+    assert places(scope="country", hours=168) == ["Austin, Texas"]
+    assert places(scope="local", hours=168) == []          # Colorado has none
+    assert cells(scope="global", hours=168) == 2
+    assert cells(scope="country", hours=24) == 0
+    assert cells(scope="local", hours=168) == 0
+
+
+def test_heat_and_hives_count_past_the_point_cap(app, client, monkeypatch):
+    monkeypatch.setattr(buzzing, "MAX_POINTS", 3)
+    sign_in(client)
+    with app.app_context():
+        for i in range(12):
+            add_entry(add_user(f"aus{i}@example.com", AUSTIN), hours_ago=1 + i)
+        db.session.commit()
+    data = get(client).get_json()
+    assert len(data["points"]) == 3
+    assert data["hives"][0]["bees"] == 12
+    assert heat_cells(data, 8)[0]["bees"] == 12

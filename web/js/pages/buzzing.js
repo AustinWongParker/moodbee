@@ -6,9 +6,10 @@
 //
 // Layers, bottom to top (map panes, so later features slot in without reordering anything):
 //   "basemap" z 200   countries and states, one canvas (drawBasemap)
-//   "heat"    z 350   empty: for a heat map layer
-//   "hives"   z 450   empty: for hive markers over busy areas
+//   "heat"    z 350   honeycomb heat map of how busy each area is (drawHeat; the server counts it)
 //   markers   z 600   mood faces and number bubbles (drawPoints, rebuilt on every zoom)
+//   "hives"   z 650   bee hives over places with more than 10 different users (drawHives), above the faces
+// A hive stands in for its own faces until the map is zoomed in to FACES_ZOOM; then both show.
 // Add-ons can `import { buzz } from "/js/pages/buzzing.js"` and use buzz.map, buzz.onPoints(fn) (called
 // with the points after every load), buzz.clusterPoints(points, cellPx) and buzz.areaBounds(scope).
 
@@ -23,11 +24,15 @@ const WORLD = [[-56, -168], [75, 180]];
 const CELL_PX = 46;        // faces closer than this on screen join one number bubble
 const MAX_ZOOM = 9;        // the outlines are too rough to go closer, and points are coarse anyway
 const LIST_MAX = 25;       // most check-ins listed in one bubble's popup
+const FACES_ZOOM = 8;      // from this zoom a hive's own faces show around it too
+const HEAT_PX = 32;        // the smallest heat hexagon drawn is at least this many pixels across
+const HEAT_STEPS = 5;      // shades in the heat map, quiet to buzzing
 
 const errorBox = $("buzz-error");
 const statusLine = $("status");
 const listeners = [];
-const state = { user: null, viewer: null, scope: "global", hours: 24, points: [], data: null, request: 0 };
+const state = { user: null, viewer: null, scope: "global", hours: 24, points: [], data: null, request: 0,
+                heatOn: true };
 let countries = null;      // GeoJSON FeatureCollections, once loaded
 let states = null;
 let pointLayer = null;
@@ -78,7 +83,7 @@ const map = L.map("buzz-map", {
   tapTolerance: 20,
 });
 map.fitBounds(WORLD);
-for (const [name, z] of [["basemap", 200], ["heat", 350], ["hives", 450]]) {
+for (const [name, z] of [["basemap", 200], ["heat", 350], ["hives", 650]]) {
   map.createPane(name).style.zIndex = String(z);
 }
 map.getPane("basemap").classList.add("buzz-basemap");
@@ -201,7 +206,7 @@ function pointLabel(p) {
   return `${MOOD_WORDS[p.mood]}, ${p.place}, ${timeAgo(p.minutes_ago)}`;
 }
 
-function checkInCard(p, size = 48) {
+function checkInCard(p, size = 48, withPlace = true) {
   const card = el("div", "buzz-pop");
   card.append(faceImg(p, size));
   const text = el("div", "buzz-pop__text");
@@ -210,7 +215,7 @@ function checkInCard(p, size = 48) {
   text.append(head);
   text.append(el("p", p.note ? "buzz-pop__note" : "buzz-pop__note buzz-pop__note--empty", p.note || "No note"));
   text.append(el("p", "buzz-pop__meta", `${SLOT_LABELS[p.slot] || p.slot} · ${timeAgo(p.minutes_ago)}`));
-  text.append(el("p", "buzz-pop__place", `Near ${p.place}`));
+  if (withPlace) text.append(el("p", "buzz-pop__place", `Near ${p.place}`));
   card.append(text);
   return card;
 }
@@ -280,12 +285,201 @@ function clusterMarker(cell) {
 
 export function drawPoints(points = state.points) {
   pointLayer?.remove();
+  // Far out, a hive stands in for its own faces.
+  if (map.getZoom() < FACES_ZOOM - 0.01) points = points.filter((p) => p.hive === null || p.hive === undefined);
   pointLayer = L.layerGroup(clusterPoints(points).map((cell) =>
     cell.points.length === 1 ? singleMarker(cell.points[0]) : clusterMarker(cell)));
   pointLayer.addTo(map);
 }
 
-map.on("zoomend", () => drawPoints());
+// The heat legend steps aside while a popup is open, so it never covers one on a small map.
+map.on("popupopen", () => map.getContainer().classList.add("has-popup"));
+map.on("popupclose", () => map.getContainer().classList.remove("has-popup"));
+
+map.on("zoomend", () => {
+  drawPoints();
+  drawHeat();
+});
+
+// --- Heat: how busy each area is ---------------------------------------------------------------
+// The server sends honeycomb cells at a few sizes (only cells with at least 3 different bees);
+// this draws the smallest size that is still HEAT_PX across at this zoom, shaded by check-ins.
+
+const heatRenderer = L.svg({ pane: "heat", padding: 0.5 });
+let heatLayer = null;
+
+export function heatLevel(levels, zoom = map.getZoom()) {
+  if (!levels?.length) return null;
+  const pxPerDegree = (256 * 2 ** zoom) / 360;
+  return levels.find((l) => l.size * pxPerDegree >= HEAT_PX) || levels[levels.length - 1];
+}
+
+export function heatStep(checkins, busiest) {
+  if (!busiest) return 1;
+  return Math.max(1, Math.min(HEAT_STEPS, Math.ceil(HEAT_STEPS * Math.sqrt(checkins / busiest))));
+}
+
+export function drawHeat() {
+  heatLayer?.remove();
+  heatLayer = null;
+  const level = heatLevel(state.data?.heat?.levels);
+  if (!state.heatOn || !level) return;
+  const busiest = Math.max(0, ...level.cells.map((c) => c.checkins));
+  heatLayer = L.layerGroup(level.cells.map((cell) => L.polygon(cell.ring, {
+    renderer: heatRenderer,
+    interactive: false,
+    className: `buzz-heat buzz-heat--${heatStep(cell.checkins, busiest)}`,
+    weight: 1,
+  }))).addTo(map);
+}
+
+const HeatControl = L.Control.extend({
+  options: { position: "bottomleft" },
+  onAdd() {
+    const box = el("div", "buzz-heatctl leaflet-control");
+    const toggle = el("label", "buzz-heatctl__toggle");
+    const input = el("input");
+    input.type = "checkbox";
+    input.id = "heat-toggle";
+    input.checked = state.heatOn;
+    toggle.append(input, el("span", "", "How busy is it?"));
+    const key = el("div", "buzz-heatctl__key");
+    key.setAttribute("aria-hidden", "true");
+    key.append(el("span", "", "quiet"));
+    for (let i = 1; i <= HEAT_STEPS; i++) key.append(el("i", `buzz-heat-swatch buzz-heat-swatch--${i}`));
+    key.append(el("span", "", "buzzing"));
+    const note = el("p", "buzz-heatctl__note", "Shaded by shared check-ins. Areas with at least 3 bees.");
+    box.append(toggle, key, note);
+    input.addEventListener("change", () => {
+      state.heatOn = input.checked;
+      box.classList.toggle("is-off", !state.heatOn);
+      drawHeat();
+    });
+    L.DomEvent.disableClickPropagation(box);
+    L.DomEvent.disableScrollPropagation(box);
+    return box;
+  },
+});
+new HeatControl().addTo(map);
+
+// --- Hives: places with more than 10 different bees --------------------------------------------
+
+let hiveLayer = null;
+
+function moodMix(hive) {
+  const total = Object.values(hive.mix).reduce((a, b) => a + b, 0) || 1;
+  const wrap = el("div", "buzz-mix");
+  const bar = el("div", "buzz-mix__bar");
+  const words = [];
+  const key = el("ul", "buzz-mix__key");
+  for (const mood of [5, 4, 3, 2, 1]) {
+    const n = hive.mix[mood] || 0;
+    if (n) {
+      const seg = el("span", `buzz-mix__seg buzz-mix__seg--${mood}`);
+      seg.style.flexGrow = String(n);
+      bar.append(seg);
+    }
+    words.push(`${n} ${MOOD_WORDS[mood]}`);
+    const li = el("li");
+    li.append(faceImg({ face: `${MOOD_WORDS[mood]}${mood}` }, 22), el("span", "", `${Math.round((100 * n) / total)}%`));
+    key.append(li);
+  }
+  bar.setAttribute("role", "img");
+  bar.setAttribute("aria-label", `Mood mix: ${words.join(", ")}`);
+  key.setAttribute("aria-hidden", "true");
+  wrap.append(bar, key);
+  return wrap;
+}
+
+function hiveCard(hive) {
+  const box = el("div", "buzz-hivepop");
+  const head = el("div", "buzz-hivepop__head");
+  const icon = el("img", "buzz-hivepop__icon");
+  icon.src = "/img/map/hive.svg";
+  icon.alt = "";
+  icon.width = 44;
+  icon.height = 44;
+  const title = el("div");
+  title.append(el("p", "buzz-hivepop__title", `${hive.place} hive`));
+  title.append(el("p", "buzz-hivepop__bees", `${plural(hive.bees, "busy bee")} buzzing here`));
+  head.append(icon, title);
+  box.append(head);
+
+  const avg = el("div", "buzz-hivepop__avg");
+  avg.append(faceImg(hive, 40));
+  const avgText = el("p");
+  avgText.append("Average mood ", el("b", "", MOOD_WORDS[Math.round(hive.mood)]));
+  avgText.append(el("span", "buzz-hivepop__muted", ` ${hive.mood.toFixed(1)} of 5 · ${plural(hive.checkins, "check-in")}`));
+  avg.append(avgText);
+  box.append(avg);
+  box.append(moodMix(hive));
+
+  if (hive.notes.length) {
+    box.append(el("p", "buzz-hivepop__sub", "Latest notes"));
+    const list = el("ul", "buzz-list__items");
+    for (const n of hive.notes) {
+      const li = el("li");
+      li.append(checkInCard(n, 32, false));
+      list.append(li);
+    }
+    box.append(list);
+  }
+  if (hive.simulated_bees) {
+    box.append(el("p", "buzz-hivepop__muted buzz-hivepop__sim",
+      `${plural(hive.simulated_bees, "of these bees is simulated", "of these bees are simulated")} (test data).`));
+  }
+  if (map.getZoom() < FACES_ZOOM - 0.01) {
+    const more = el("button", "btn btn--honey buzz-hivepop__more", "See every bee");
+    more.type = "button";
+    more.addEventListener("click", () => {
+      map.closePopup();
+      map.setView([hive.lat, hive.lon], FACES_ZOOM);
+    });
+    box.append(more);
+  }
+  return box;
+}
+
+function hiveMarker(hive) {
+  const size = hive.bees < 25 ? 46 : hive.bees < 60 ? 54 : 62;
+  const icon = L.divIcon({
+    className: "buzz-hive",
+    html: `<span class="buzz-hive__bee"></span><span class="buzz-hive__bee"></span>` +
+      `<img src="/img/map/hive.svg" alt="" width="${size}" height="${size}">` +
+      `<b class="buzz-hive__count">${hive.bees > 999 ? "999+" : hive.bees}</b>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size * 0.9],
+    popupAnchor: [0, -size * 0.8],
+  });
+  const marker = L.marker([hive.lat, hive.lon], { icon, pane: "hives", keyboard: true, riseOnHover: true,
+                                                   zIndexOffset: 1000 });
+  label(marker, `${hive.place} hive: ${plural(hive.bees, "busy bee")}, mostly ${MOOD_WORDS[Math.round(hive.mood)]}. ` +
+    "Open the hive.");
+  // Sized to the map, so the whole hive fits on a phone.
+  const { x: width, y: height } = map.getSize();
+  const popupWidth = Math.max(200, Math.min(320, width - 72));  // the popup adds about 36px around this
+  marker.bindPopup(() => hiveCard(hive), {
+    className: "buzz-popup buzz-popup--hive", maxWidth: popupWidth, minWidth: Math.min(260, popupWidth),
+    maxHeight: Math.max(220, Math.min(420, height - 90)), autoPanPadding: [12, 12],
+  });
+  marker.on("popupopen", () => {
+    const node = marker.getElement();
+    node?.classList.remove("is-open");
+    void node?.offsetWidth;  // restart the animation
+    node?.classList.add("is-open");
+    node?.setAttribute("aria-expanded", "true");
+  });
+  marker.on("popupclose", () => {
+    marker.getElement()?.classList.remove("is-open");
+    marker.getElement()?.setAttribute("aria-expanded", "false");
+  });
+  return marker;
+}
+
+export function drawHives(hives = state.data?.hives || []) {
+  hiveLayer?.remove();
+  hiveLayer = L.layerGroup(hives.map(hiveMarker)).addTo(map);
+}
 
 // --- Loading ------------------------------------------------------------------------------------
 
@@ -304,6 +498,11 @@ function showSummary(data) {
     ? `${plural(data.total, "busy bee check-in", "busy bee check-ins")} across ${place} in ${span}.`
     : `It's quiet across ${place}: no shared check-ins in ${span}.`;
   if (data.capped) text += ` Showing the latest ${data.points.length.toLocaleString()}.`;
+  const hives = data.hives || [];
+  if (hives.length) {
+    const names = hives.slice(0, 3).map((h) => h.place).join("; ");
+    text += ` ${plural(hives.length, "hive")}: ${names}${hives.length > 3 ? " and more" : ""}.`;
+  }
   $("buzz-summary").textContent = text;
   const sim = $("buzz-sim");
   sim.hidden = !data.simulated;
@@ -324,6 +523,8 @@ async function loadPoints() {
     state.points = data.points;
     map.closePopup();
     drawPoints();
+    drawHeat();
+    drawHives();
     showSummary(data);
     for (const fn of listeners) fn(data.points, data);
   } catch (err) {
@@ -398,6 +599,8 @@ export const buzz = {
   clusterPoints,
   areaBounds,
   drawPoints,
+  drawHeat,
+  drawHives,
   reload: loadPoints,
 };
 

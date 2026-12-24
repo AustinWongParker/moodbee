@@ -17,3 +17,5 @@ Served by moodbee itself (no tile server), drawn by Leaflet in `web/js/pages/buz
 - `iso` for countries is Natural Earth's `ISO_A2_EH` (it has codes for France and Norway, where `ISO_A2` is -99).
 
 Leaflet itself is in `web/js/vendor/leaflet/` (1.9.4 from npm, BSD-2-Clause, licence file beside it).
+
+`hive.svg`: the hive marker on What's buzzing, a straw skep drawn for moodbee (no outside source), bee palette.

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- A straw skep for What's buzzing hives. Drawn for moodbee, bee palette from css/base.css. -->
+  <ellipse cx="32" cy="58.5" rx="23" ry="3.5" fill="#1d1c1a" opacity=".18"/>
+  <rect x="9" y="52" width="46" height="5" rx="2.5" fill="#7a4f00" stroke="#1d1c1a" stroke-width="2"/>
+  <path d="M12 52 C10 34 18 10 32 8 C46 10 54 34 52 52 Z" fill="#f4c430" stroke="#1d1c1a" stroke-width="2.5"
+        stroke-linejoin="round"/>
+  <g fill="none" stroke="#d99a00" stroke-width="2.2" stroke-linecap="round">
+    <path d="M23.5 14.5 Q32 11.5 40.5 14.5"/>
+    <path d="M18 22 Q32 17.5 46 22"/>
+    <path d="M14.8 30.5 Q32 25.5 49.2 30.5"/>
+    <path d="M13.2 39 Q32 34 50.8 39"/>
+    <path d="M12.4 46.5 Q32 42 51.6 46.5"/>
+  </g>
+  <path d="M25 52 V47 a7 7 0 0 1 14 0 V52 Z" fill="#1d1c1a"/>
+  <path d="M26.5 10.5 C22 13 19 17 17.5 21" fill="none" stroke="#fff6d9" stroke-width="2.2" stroke-linecap="round"
+        opacity=".8"/>
+</svg>
