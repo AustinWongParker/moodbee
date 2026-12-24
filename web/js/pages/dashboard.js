@@ -367,58 +367,112 @@ function renderTrend() {
   hit.addEventListener("pointerleave", () => { tip.hide(); cross.setAttribute("visibility", "hidden"); });
 }
 
+// Mood and the weather: average mood by kind of day and by how warm it was, over the chosen range. Groups are
+// broad (sunny / cloudy / wet) so each has enough days; a group needs MIN_GROUP days before it gets a bar.
+const MIN_GROUP = 2;
+const MIN_COMPARE = 3;   // days on each side before a sentence compares two groups
+const WEATHER_GROUPS = [
+  { key: "sunny", label: "Sunny", icon: "sun", kinds: ["sun", "partly"] },
+  { key: "cloudy", label: "Cloudy", icon: "cloud", kinds: ["cloud", "fog"] },
+  { key: "wet", label: "Rain or snow", icon: "rain", kinds: ["rain", "storm", "snow"] },
+];
+
+function moodBar(icon, label, avg, days, note) {
+  const row = el("li", "dash-mw__row");
+  const name = el("span", "dash-mw__name");
+  if (icon) name.append(weatherIconSvg(icon, 22));
+  const words = el("span", "dash-mw__words", label);
+  if (note) words.append(el("small", "", note));
+  name.append(words);
+  const track = el("span", "dash-mw__track");
+  if (days >= MIN_GROUP) {
+    const bar = el("span", "dash-mw__bar");
+    bar.style.width = `${((avg - 1) / 4) * 100}%`;  // 1 (mad) at the left edge, 5 (great) at the right
+    track.append(bar);
+    const value = el("span", "dash-mw__value");
+    value.append(face(avg, 18), `${fmt1(avg)} ${moodWord(avg)}`);
+    row.append(name, track, value, el("span", "dash-mw__days", plural(days, "day")));
+  } else {
+    row.append(name, track, el("span", "dash-mw__value dash-muted", "–"),
+      el("span", "dash-mw__days", days ? "only 1 day" : "no days"));
+  }
+  return row;
+}
+
 function renderWeatherStrip() {
   const box = $("weather-strip");
   box.replaceChildren();
   const w = data.weather;
   if (!w.has_location) return;
-  const days = data.trend.filter((d) => d.weather);
-  if (!days.length) return;
-  const { width, m, iw, x, n } = chartGeometry($("trend-chart"));
-  const temps = days.map((d) => d.weather.temp_high_c).filter((t) => t !== null);
-  const showIcons = n <= 31 && iw / n >= 14;
-  const iconSize = Math.min(22, Math.max(14, iw / n - 2));
-  const lineTop = (showIcons ? iconSize + 10 : 0) + 14;  // room for the warmest label above the line
-  const lineH = 34;
-  const height = lineTop + lineH + 14;
-  const svg = svgEl("svg", { width, height, viewBox: `0 0 ${width} ${height}`, role: "img",
-    "aria-label": `Weather near ${w.place_name || "you"}: ${showIcons ? "the kind of day and " : ""}the warmest temperature of each day.` });
-  const label = svgEl("text", { x: 2, y: lineTop + lineH / 2 + 4, class: "chart__tick" });
-  label.textContent = "°F";
-  svg.append(label);
-  if (showIcons) {
-    data.trend.forEach((d, i) => {
-      const kind = weatherKind(d.weather);
-      if (kind) drawWeatherIcon(svg, kind, x(i) - iconSize / 2, 2, iconSize);
-    });
+  const days = data.trend.filter((d) => d.weather && d.average !== null);
+  const range = data.range.days;
+  box.append(el("h3", "dash-mw__title", "Your mood and the weather"));
+  if (days.length < 5) {
+    box.append(el("p", "dash-muted", `Not enough days with both a check-in and weather yet: ${days.length} of 5. `
+      + "Keep checking in and this shows how your mood goes with the kind of day and the temperature."));
+    return;
   }
-  if (temps.length) {
-    const lo = Math.min(...temps);
-    const hi = Math.max(...temps);
-    const ty = (t) => lineTop + (hi === lo ? lineH / 2 : ((hi - t) / (hi - lo)) * lineH);
-    let path = "";
-    let prev = -2;
-    data.trend.forEach((d, i) => {
-      const t = d.weather ? d.weather.temp_high_c : null;
-      if (t === null) return;
-      path += `${i - prev > 1 ? "M" : "L"}${x(i).toFixed(1)},${ty(t).toFixed(1)}`;
-      prev = i;
-    });
-    svg.append(svgEl("path", { d: path, fill: "none", stroke: "#f47230", "stroke-width": 1.8, "stroke-linejoin": "round" }));
-    const hiIdx = data.trend.findIndex((d) => d.weather && d.weather.temp_high_c === hi);
-    const loIdx = data.trend.findIndex((d) => d.weather && d.weather.temp_high_c === lo);
-    for (const [idx, t, dy] of [[hiIdx, hi, -3], [loIdx, lo, 11]]) {
-      if (idx < 0 || (idx === hiIdx && dy > 0 && hi === lo)) continue;
-      svg.append(svgEl("circle", { cx: x(idx), cy: ty(t), r: 2.5, fill: "#f47230" }));
-      const text = svgEl("text", { x: Math.min(Math.max(x(idx), m.left + 8), width - m.right - 8), y: ty(t) + dy,
-        class: "chart__tick", "text-anchor": "middle" });
-      text.textContent = `${Math.round(toF(t))}°`;
-      svg.append(text);
+  const avgOf = (list) => list.reduce((a, d) => a + d.average, 0) / list.length;
+
+  // By kind of day
+  const groups = WEATHER_GROUPS.map((g) => {
+    const list = days.filter((d) => g.kinds.includes(weatherKind(d.weather)));
+    return { ...g, days: list.length, avg: list.length ? avgOf(list) : null };
+  });
+  const byKind = el("div", "dash-mw__part");
+  byKind.append(el("p", "dash-mw__label", "By kind of day"));
+  const kindList = el("ul", "dash-mw__list");
+  for (const g of groups) kindList.append(moodBar(g.icon, g.label, g.avg, g.days));
+  byKind.append(kindList);
+
+  // By temperature: the cooler, middle and warmer third of these days
+  const warm = days.filter((d) => d.weather.temp_high_c !== null)
+    .sort((a, b) => a.weather.temp_high_c - b.weather.temp_high_c);
+  const byTemp = el("div", "dash-mw__part");
+  byTemp.append(el("p", "dash-mw__label", "By warmest temperature of the day"));
+  const tempList = el("ul", "dash-mw__list");
+  const thirds = [];
+  if (warm.length >= 3) {
+    const cut = (i) => Math.round((warm.length * i) / 3);
+    const names = ["Cooler days", "In between", "Warmer days"];
+    for (let i = 0; i < 3; i++) {
+      const list = warm.slice(cut(i), cut(i + 1));
+      if (!list.length) continue;
+      const lo = list[0].weather.temp_high_c;
+      const hi = list[list.length - 1].weather.temp_high_c;
+      const span = Math.round(toF(lo)) === Math.round(toF(hi)) ? `${Math.round(toF(lo))}°F`
+        : `${Math.round(toF(lo))}–${Math.round(toF(hi))}°F`;
+      thirds.push({ name: names[i], days: list.length, avg: avgOf(list) });
+      tempList.append(moodBar(null, names[i], avgOf(list), list.length, span));
     }
   }
-  const caption = el("p", "dash-strip__caption",
-    `Weather near ${w.place_name || "your area"}: ${showIcons ? "the kind of day, and " : ""}each day's warmest temperature.`);
-  box.append(svg, caption);
+  byTemp.append(tempList);
+
+  // One sentence: the clearest difference, only with enough days on both sides.
+  const candidates = [];
+  const enough = groups.filter((g) => g.days >= MIN_COMPARE).sort((x, y) => y.avg - x.avg);
+  if (enough.length >= 2) {
+    const best = enough[0];
+    const worst = enough[enough.length - 1];
+    candidates.push({ diff: best.avg - worst.avg, a: `${best.label.toLowerCase()} days`, b: `${worst.label.toLowerCase()} days` });
+  }
+  if (thirds.length === 3 && thirds[0].days >= MIN_COMPARE && thirds[2].days >= MIN_COMPARE) {
+    candidates.push({ diff: thirds[2].avg - thirds[0].avg, a: "warmer days", b: "cooler days" });
+  }
+  candidates.sort((x, y) => Math.abs(y.diff) - Math.abs(x.diff));
+  const top = candidates[0];
+  let sentence;
+  if (!top) sentence = "Not enough days of each kind to compare yet.";
+  else if (Math.abs(top.diff) < 0.2) sentence = "So far your mood looks about the same whatever the weather.";
+  else {
+    const [better, worse] = top.diff > 0 ? [top.a, top.b] : [top.b, top.a];
+    sentence = `Your mood has been ${fmt1(Math.abs(top.diff))} higher on ${better} than on ${worse}.`;
+  }
+  const grid = el("div", "dash-mw");
+  grid.append(byKind, byTemp);
+  box.append(el("p", "dash-mw__sentence", sentence), grid,
+    el("p", "dash-strip__caption", `Your average mood on each kind of day in the last ${range} days, with weather `
+      + `near ${w.place_name || "your area"} from Open-Meteo. A pattern, not proof that the weather is the cause.`));
 }
 
 // --- Weather today -------------------------------------------------------------------------------

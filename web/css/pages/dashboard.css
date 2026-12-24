@@ -128,7 +128,28 @@
 .chart__tip-row strong { margin-left: auto; padding-left: .75rem; }
 .chart__tip .key { width: .6rem; height: .6rem; border-radius: 50%; box-shadow: 0 0 0 1.5px #f5f1e6; }
 
-#weather-strip { margin-top: .4rem; border-top: 1px solid #f3ecda; padding-top: .4rem; }
+#weather-strip { margin-top: 1rem; border-top: 1px solid #f3ecda; padding-top: .75rem; }
+
+/* Your mood and the weather: average mood bars by kind of day and by temperature */
+.dash-mw__title { font-size: 1.05rem; margin: 0 0 .2rem; }
+.dash-mw__sentence { margin: 0 0 .6rem; font-weight: 650; }
+.dash-mw { display: grid; gap: .75rem 2rem; }
+@media (min-width: 48rem) { .dash-mw { grid-template-columns: 1fr 1fr; } }
+.dash-mw__label { margin: 0 0 .35rem; font-size: .8rem; color: var(--muted); font-weight: 600; }
+.dash-mw__list { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
+.dash-mw__row { display: grid; grid-template-columns: 8.5rem 1fr 6.6rem 3.6rem; gap: .5rem; align-items: center; font-size: .88rem; }
+.dash-mw__name { display: flex; align-items: center; gap: .35rem; font-weight: 650; line-height: 1.15; }
+.dash-mw__name svg { flex: none; }
+.dash-mw__words { display: flex; flex-direction: column; }
+.dash-mw__words small { color: var(--muted); font-weight: 500; font-size: .75rem; }
+.dash-mw__track { height: .7rem; border-radius: 999px; background: #f3ecda; overflow: hidden; }
+.dash-mw__bar { display: block; height: 100%; min-width: .7rem; border-radius: 999px; background: var(--honey-500); }
+.dash-mw__value { display: inline-flex; align-items: center; gap: .3rem; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dash-mw__days { color: var(--muted); font-size: .78rem; text-align: right; white-space: nowrap; }
+@media (max-width: 30rem) {
+  .dash-mw__row { grid-template-columns: 6.5rem 1fr 6.6rem; }
+  .dash-mw__days { grid-column: 1 / -1; text-align: left; margin-top: -.3rem; }
+}
 .dash-strip__caption { color: var(--muted); font-size: .8rem; margin: .2rem 0 0; }
 
 /* Weather today */
