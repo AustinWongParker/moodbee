@@ -160,7 +160,7 @@ function tipLine(color, label, value) {
 // --- Greeting and today -------------------------------------------------------------------------
 
 function renderHello() {
-  const greeting = { morning: "Good Morning", afternoon: "Good Afternoon", night: "Good Evening" }[currentSlot()];
+  const greeting = { morning: "Good Morning!", afternoon: "Good Afternoon!", night: "Good Evening!" }[currentSlot()];
   // The words sit in their own span, so the bee's drawing (added once, beside it) survives a new greeting.
   const heading = $("hello-heading");
   let words = heading.querySelector(".dash-hello__words");
