@@ -518,7 +518,7 @@ function renderAi(s) {
   body.append(el("p", "ins-sub", "A short, kind summary of what seems to lift and lower your mood, written by AI. It is a reflection on your diary, not medical advice."));
   const note = el("p", "ins-ai__privacy");
   note.append(el("strong", "", "What is sent: "),
-    `when you press the button, the moods, tags, notes and weather from your last ${s.period_days} days are sent to the AI service that writes it (Anthropic). Your email and name are not sent.`);
+    `when you press the button, the moods, tags, notes and weather from your last ${s.period_days} days are sent to the AI service that writes it. Your email and name are not sent.`);
   body.append(note);
 
   const actions = el("div", "ins-ai__actions");
