@@ -453,9 +453,10 @@ function renderWeatherStrip() {
   }
   const grid = el("div", "dash-mw");
   grid.append(byKind, byTemp);
-  box.append(el("p", "dash-mw__sentence", sentence), grid,
-    el("p", "dash-strip__caption", `Your average mood on each kind of day in the last ${range} days, with weather `
-      + `near ${w.place_name || "your area"} from Open-Meteo. A pattern, not proof that the weather is the cause.`));
+  const caption = el("p", "dash-strip__caption", `Your average mood on each kind of day in the last ${range} days, with weather `
+    + `near ${w.place_name || "your area"} from Open-Meteo. A pattern, not proof that the weather is the cause. `);
+  caption.append(changeCityLink());
+  box.append(el("p", "dash-mw__sentence", sentence), grid, caption);
 }
 
 // --- Weather today -------------------------------------------------------------------------------
@@ -489,7 +490,16 @@ function renderWeatherToday() {
   text.append(temps);
   if (t.precipitation_mm) text.append(el("p", "dash-muted", `${fmt1(t.precipitation_mm)} mm of rain`));
   row.append(text);
-  body.append(row, el("p", "dash-basis", `Near ${w.place_name || "your area"}, from Open-Meteo.`));
+  const basis = el("p", "dash-basis", `Near ${w.place_name || "your area"}, from Open-Meteo. `);
+  basis.append(changeCityLink());
+  body.append(row, basis);
+}
+
+// Settings' area search: picking a new town there clears the old weather, so the next load is from the new place.
+function changeCityLink() {
+  const a = el("a", "", "Not your city? Change it");
+  a.href = "/settings#area-heading";
+  return a;
 }
 
 // --- History Fun Fact ---------------------------------------------------------------------------
