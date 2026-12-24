@@ -12,10 +12,23 @@
 
 .dash-slots { list-style: none; margin: 0; padding: 0; display: flex; gap: .75rem; }
 .dash-slot { display: flex; flex-direction: column; align-items: center; gap: .25rem; font-size: .8rem; color: var(--muted); font-weight: 600; }
-.dash-slot__dot {
-  width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
-  border: 2px dashed var(--line); background: var(--surface);
+.dash-slot__link {
+  display: flex; flex-direction: column; align-items: center; gap: .25rem; color: inherit; text-decoration: none;
+  border-radius: 12px; padding: .15rem;
 }
+.dash-slot__link:hover .dash-slot__dot { border-color: var(--honey-500); }
+.dash-slot__link:focus-visible { box-shadow: var(--focus); }
+.dash-slot__dot {
+  position: relative; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
+  border: 2px dashed var(--honey-400); background: #fff7dc; color: #b07d00;
+}
+.dash-slot__dot svg { width: 24px; height: 24px; }
+.dash-slot__plus {
+  position: absolute; right: -4px; bottom: -4px; width: 18px; height: 18px; border-radius: 50%;
+  display: grid; place-items: center; font-size: .8rem; font-weight: 800; line-height: 1;
+  background: var(--charcoal-900); color: var(--honey-500);
+}
+.dash-slot--done .dash-slot__dot { background: var(--surface); }
 .dash-slot--done .dash-slot__dot { border: 2px solid var(--honey-500); }
 .dash-slot--now .dash-slot__dot { box-shadow: 0 0 0 3px var(--honey-400); }
 .dash-slot--now .dash-slot__label { color: var(--charcoal-900); }

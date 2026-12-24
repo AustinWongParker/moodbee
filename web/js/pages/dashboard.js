@@ -8,6 +8,12 @@ await session;
 const SVG = "http://www.w3.org/2000/svg";
 const FACES = { 1: "mad1", 2: "upset2", 3: "neutral3", 4: "happy4", 5: "great5" };
 const MOOD_WORDS = { 1: "mad", 2: "upset", 3: "neutral", 4: "happy", 5: "great" };
+// Icons for check-ins not done yet: sunrise, sun, moon (fixed markup, no user data).
+const SLOT_ICON = {
+  morning: '<path d="M4 18h16M7 18a5 5 0 0 1 10 0M12 7v3M5.6 10.6l1.8 1.8M18.4 10.6l-1.8 1.8M3 14.5h2M19 14.5h2"/>',
+  afternoon: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M3 12h2M19 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  night: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+};
 const SLOTS = [
   { key: "morning", label: "Morning" },
   { key: "afternoon", label: "Afternoon" },
@@ -167,16 +173,24 @@ function renderHello() {
   $("today-slots").replaceChildren(...SLOTS.map((s) => {
     const mood = slots[s.key];
     const li = el("li", `dash-slot${mood ? " dash-slot--done" : ""}${s.key === now ? " dash-slot--now" : ""}`);
+    const link = el("a", "dash-slot__link");
+    link.href = `/today#slot-${s.key}`;
     const dot = el("span", "dash-slot__dot");
-    if (mood) dot.append(face(mood, 40, "dash-slot__face"));
-    li.append(dot, el("span", "dash-slot__label", s.label));
-    li.append(el("span", "visually-hidden", mood ? `: done, ${MOOD_WORDS[mood]}` : ": not yet"));
+    if (mood) {
+      dot.append(face(mood, 40, "dash-slot__face"));
+    } else {
+      dot.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+        stroke-linejoin="round" aria-hidden="true">${SLOT_ICON[s.key]}</svg><span class="dash-slot__plus" aria-hidden="true">+</span>`;
+    }
+    link.append(dot, el("span", "dash-slot__label", s.label));
+    link.append(el("span", "visually-hidden", mood ? `: done, ${MOOD_WORDS[mood]}` : ": not yet, check in"));
+    li.append(link);
     return li;
   }));
 
   const done = data.today.done;
   const btn = $("checkin-btn");
-  btn.href = done === 3 || slots[now] ? "/today" : `/today#slot-${now}`;
+  btn.href = done === 3 ? "/today" : `/today#slot-${slots[now] ? SLOTS.find((s) => !slots[s.key]).key : now}`;
   let text;
   if (done === 3) {
     text = "All three check-ins done today. Lovely work, little bee.";

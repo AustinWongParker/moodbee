@@ -435,3 +435,11 @@ window.addEventListener("popstate", () => load(requestedDate() || state.today));
 
 // Without a date in the address, "today" comes from the server (the user's own time zone).
 await load(requestedDate() || "9999-12-31");
+
+// Arriving from the dashboard with #slot-morning (etc.): the cards are drawn by script, so the browser
+// couldn't jump there itself. Scroll to that check-in and put the keyboard on its first face.
+const target = /^#slot-(morning|afternoon|night)$/.test(location.hash) && document.querySelector(location.hash);
+if (target) {
+  target.scrollIntoView({ block: "start" });
+  target.querySelector("input, button")?.focus({ preventScroll: true });
+}
