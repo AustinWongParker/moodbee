@@ -55,6 +55,8 @@
 .chart svg { display: block; overflow: visible; touch-action: pan-y; }
 .chart__grid { stroke: #efe7d3; stroke-width: 1; }
 .chart__tick { fill: var(--muted); font-size: 11px; font-family: var(--font); }
+.chart__mood { font-size: 12px; font-weight: 600; }
+.ins-trend-summary { margin-bottom: .75rem; }
 .chart__cross { stroke: var(--charcoal-600); stroke-width: 1; }
 .chart__ring { stroke: var(--surface); stroke-width: 2; }
 .chart__ref { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
@@ -80,8 +82,8 @@
 /* Dot plots on a 1-5 track */
 .dots { display: grid; gap: .3rem; }
 .dots__scale, .dots__row { display: grid; grid-template-columns: minmax(5.5rem, 8rem) 1fr 2.2rem; gap: .75rem; align-items: center; }
-.dots__faces { display: flex; justify-content: space-between; margin: 0 -9px; }
-.dots__faces img { width: 18px; height: 18px; }
+.dots__faces { display: flex; justify-content: space-between; margin: 0 -18px; }
+.dots__faces img { width: 36px; height: 36px; }
 .dots__label { display: flex; flex-direction: column; line-height: 1.2; }
 .dots__label span { font-weight: 650; }
 .dots__label small { color: var(--muted); font-size: .75rem; }
@@ -91,6 +93,7 @@
   position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%;
   background: #c48a00; box-shadow: 0 0 0 2px var(--surface);
 }
+.dots__tick { position: absolute; top: -.35rem; bottom: -.35rem; width: 1px; margin-left: -.5px; background: #e6dcc3; }
 .dots__value { text-align: right; font-variant-numeric: tabular-nums; }
 .dots__row--empty .dots__label span, .dots__row--empty .dots__value { color: var(--muted); font-weight: 400; }
 

@@ -3,6 +3,7 @@ import { api } from "../api.js";
 import { session } from "../layout.js";
 import { bothTemps, toF } from "../temps.js";
 import "../title-bee.js";
+import { smoothPath } from "../smooth-path.js";
 
 await session;
 
@@ -11,7 +12,7 @@ const FACES = { 1: "mad1", 2: "upset2", 3: "neutral3", 4: "happy4", 5: "great5" 
 const MOOD_WORDS = { 1: "mad", 2: "upset", 3: "neutral", 4: "happy", 5: "great" };
 // Colours: daily average in charcoal; the three times of day use a colour-blind-safe trio.
 const SERIES = [
-  { key: "average", label: "Daily average", color: "#1d1c1a" },
+  { key: "average", label: "Daily average", color: "#c48a00" },
   { key: "morning", label: "Morning", color: "#f47230" },
   { key: "afternoon", label: "Afternoon", color: "#00b894" },
   { key: "night", label: "Night", color: "#257de0" },
@@ -24,7 +25,7 @@ const $ = (id) => document.getElementById(id);
 const errorBox = $("ins-error");
 const status = $("status");
 let data = null;
-let visible = { average: true, morning: true, afternoon: true, night: true };
+let visible = { average: true, morning: false, afternoon: false, night: false };
 
 // --- Small helpers ------------------------------------------------------------------------------
 
@@ -139,7 +140,8 @@ function renderTrend() {
   box.replaceChildren();
   const width = box.clientWidth || 600;
   const height = width < 500 ? 220 : 260;
-  const m = { top: 12, right: 14, bottom: 28, left: 34 };
+  const narrow = width < 500;
+  const m = { top: 12, right: 14, bottom: 28, left: narrow ? 34 : 86 };
   const iw = width - m.left - m.right;
   const ih = height - m.top - m.bottom;
   const start = parseDay(data.range.start).getTime();
@@ -147,11 +149,22 @@ function renderTrend() {
   const x = (s) => m.left + ((parseDay(s).getTime() - start) / Math.max(end - start, 1)) * iw;
   const y = (v) => m.top + ((5 - v) / 4) * ih;
 
+  renderTrendSummary();
   const svg = svgEl("svg", { width, height, viewBox: `0 0 ${width} ${height}`, role: "img",
     "aria-label": `Line chart of mood from ${dayLabel(data.range.start)} to ${dayLabel(data.range.end)}. The table below has the values.` });
+  // Soft bands: the top of the chart (happy to great) is green, the bottom (mad to upset) red.
+  const bands = [[4, 5, "#78bc4f"], [3, 4, "#c3d842"], [2, 3, "#ffba31"], [1, 2, "#ef642d"]];
+  for (const [lo, hi, color] of bands) {
+    svg.append(svgEl("rect", { x: m.left, width: iw, y: y(hi), height: y(lo) - y(hi), fill: color, opacity: 0.08 }));
+  }
   for (let v = 1; v <= 5; v++) {
     svg.append(svgEl("line", { x1: m.left, x2: width - m.right, y1: y(v), y2: y(v), class: "chart__grid" }));
     svg.append(svgEl("image", { href: `/img/${FACES[v]}.png`, x: 4, y: y(v) - 10, width: 20, height: 20 }));
+    if (!narrow) {
+      const word = svgEl("text", { x: 30, y: y(v) + 4, class: "chart__tick chart__mood" });
+      word.textContent = MOOD_WORDS[v];
+      svg.append(word);
+    }
   }
   // Date ticks
   const ticks = width < 500 ? 3 : 5;
@@ -165,27 +178,19 @@ function renderTrend() {
     svg.append(text);
   }
 
-  const dayMs = 86400000;
-  for (const s of [...SERIES].reverse()) {  // average drawn last, on top
+  // One smooth line per series, joining across days with no check-in. The daily average is thicker, on top,
+  // with a small dot on each day it has.
+  for (const s of [...SERIES].reverse()) {
     if (!visible[s.key]) continue;
-    let path = "";
-    let prev = null;
-    const lonely = [];
-    const pts = data.series.filter((d) => d[s.key] !== null && d[s.key] !== undefined);
-    pts.forEach((d, i) => {
-      const t = parseDay(d.date).getTime();
-      const gap = prev === null || t - prev > dayMs * 1.5;
-      path += `${gap ? "M" : "L"}${x(d.date).toFixed(1)},${y(d[s.key]).toFixed(1)}`;
-      const nextT = i + 1 < pts.length ? parseDay(pts[i + 1].date).getTime() : null;
-      if (gap && (nextT === null || nextT - t > dayMs * 1.5)) lonely.push(d);
-      prev = t;
-    });
-    if (path) {
-      svg.append(svgEl("path", { d: path, fill: "none", stroke: s.color, "stroke-width": 2,
-        "stroke-linejoin": "round", "stroke-linecap": "round", opacity: s.key === "average" ? 1 : 0.8 }));
+    const pts = data.series.filter((d) => d[s.key] !== null && d[s.key] !== undefined)
+      .map((d) => [x(d.date), y(d[s.key])]);
+    const main = s.key === "average";
+    if (pts.length > 1) {
+      svg.append(svgEl("path", { d: smoothPath(pts), fill: "none", stroke: s.color, "stroke-width": main ? 3 : 1.75,
+        "stroke-linejoin": "round", "stroke-linecap": "round", opacity: main ? 1 : 0.75 }));
     }
-    for (const d of lonely) {  // days with no neighbour still show up
-      svg.append(svgEl("circle", { cx: x(d.date), cy: y(d[s.key]), r: 3.5, fill: s.color, class: "chart__ring" }));
+    if (main || pts.length === 1) {
+      for (const [cx, cy] of pts) svg.append(svgEl("circle", { cx, cy, r: main ? 2.5 : 3, fill: s.color }));
     }
   }
 
@@ -228,6 +233,31 @@ function renderTrend() {
   });
 }
 
+// One sentence above the chart: did mood go up, down or stay about the same? Compares the first and second half
+// of the logged days.
+function renderTrendSummary() {
+  let line = $("trend-summary");
+  if (!line) {
+    line = el("p", "ins-verdict ins-trend-summary");
+    line.id = "trend-summary";
+    $("trend-legend").before(line);
+  }
+  const days = data.series.filter((d) => d.average !== null && d.average !== undefined);
+  if (days.length < 6) {
+    line.textContent = "Check in on a few more days to see which way your mood is heading.";
+    return;
+  }
+  const half = Math.floor(days.length / 2);
+  const mean = (list) => list.reduce((a, d) => a + d.average, 0) / list.length;
+  const first = mean(days.slice(0, half));
+  const second = mean(days.slice(days.length - half));
+  const diff = second - first;
+  const scores = `${fmt1(first)} in the first half, ${fmt1(second)} in the second, out of 5`;
+  line.textContent = Math.abs(diff) < 0.2
+    ? `Your mood has stayed about the same ${rangeText(data.range)} (${scores}).`
+    : `Your mood has been ${diff > 0 ? "going up" : "going down"} ${rangeText(data.range)}: ${scores}.`;
+}
+
 function renderTrendTable() {
   const table = el("table");
   const head = el("tr");
@@ -254,7 +284,7 @@ function dotPlot(container, rows) {
   const scale = el("div", "dots__scale");
   scale.append(el("span"), (() => {
     const faces = el("span", "dots__faces");
-    for (let v = 1; v <= 5; v++) faces.append(face(v, 18));
+    for (let v = 1; v <= 5; v++) faces.append(face(v, 36));
     return faces;
   })(), el("span"));
   list.append(scale);
@@ -263,6 +293,11 @@ function dotPlot(container, rows) {
     const label = el("div", "dots__label");
     label.append(el("span", "", r.label), el("small", "", r.count));
     const track = el("div", "dots__track");
+    for (let v = 1; v <= 5; v++) {  // faint line under each face, so the dot reads against a mood
+      const tick = el("span", "dots__tick");
+      tick.style.left = `${((v - 1) / 4) * 100}%`;
+      track.append(tick);
+    }
     if (r.average !== null) {
       const dot = el("span", "dots__dot");
       dot.style.left = `${((r.average - 1) / 4) * 100}%`;
@@ -642,11 +677,8 @@ async function load(range) {
   $("ins-empty").hidden = !empty;
   $("ins-content").hidden = empty;
   if (!empty) {
-    // Four lines get busy on a phone or over many days: start with the daily average there.
-    if (!load.touched) {
-      const all = data.range.days <= 30 && window.innerWidth >= 600;
-      visible = { average: true, morning: all, afternoon: all, night: all };
-    }
+    // Four lines are hard to read: start with the daily average; the boxes add the times of day.
+    if (!load.touched) visible = { average: true, morning: false, afternoon: false, night: false };
     renderAll();
   }
   status.textContent = empty ? "No check-ins yet." : `Showing check-ins ${rangeText(data.range)}.`;
