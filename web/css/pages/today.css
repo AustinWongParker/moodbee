@@ -11,13 +11,41 @@
 @media (min-width: 60rem) { .slots { grid-template-columns: repeat(3, 1fr); } }
 .slot.card + .slot.card { margin-top: 0; }
 .slot { position: relative; }
-.slot__head { display: flex; align-items: center; gap: .5rem; margin-bottom: .5rem; }
-.slot__head h2 { margin: 0; }
+/* Card header: one button (icon, name, status, arrow) that opens or folds the card */
+.slot__head { margin: 0 0 .75rem; font-size: inherit; }
+.slot--folded .slot__head { margin-bottom: 0; }
+.slot__toggle {
+  display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 2.75rem; padding: .35rem .5rem .35rem .35rem;
+  font: inherit; text-align: left; cursor: pointer; color: var(--charcoal-900);
+  background: none; border: 0; border-radius: var(--radius-sm);
+}
+.slot__toggle:hover { background: rgb(244 196 48 / 14%); }
+.slot__toggle:focus-visible { box-shadow: var(--focus); }
+.slot__toggle-icon {
+  flex: none; width: 2.5rem; height: 2.5rem; border-radius: 50%; display: grid; place-items: center;
+  background: #fff7dc; border: 2px solid var(--honey-400); color: #b07d00;
+}
+.slot__toggle-icon svg { width: 1.4rem; height: 1.4rem; }
+.slot--now .slot__toggle-icon { background: var(--honey-500); border-color: var(--charcoal-900); color: var(--charcoal-900); }
+.slot__toggle-label { font-size: 1.35rem; font-weight: 800; }
+.slot__toggle-status {
+  margin-left: auto; display: inline-flex; align-items: center; gap: .35rem;
+  font-size: .9rem; font-weight: 600; color: var(--muted); white-space: nowrap;
+}
+.slot__toggle-status--empty { font-style: italic; font-weight: 500; }
+.slot__toggle-face { width: 28px; height: 28px; }
+.slot__toggle-chevron { flex: none; display: grid; place-items: center; color: var(--muted); transition: transform .15s; }
+.slot__toggle-chevron svg { width: 1.25rem; height: 1.25rem; }
+.slot__toggle[aria-expanded="true"] .slot__toggle-chevron { transform: rotate(180deg); }
+/* Open, the body already shows the face: keep the header short */
+.slot__toggle[aria-expanded="true"] .slot__toggle-status { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .slot__toggle-chevron { transition: none; } }
+@media (max-width: 24rem) { .slot__toggle-label { font-size: 1.15rem; } .slot__toggle-status span { display: none; } }
 
 /* The part of the day it is now */
 .slot--now { border: 3px solid var(--honey-500); background: linear-gradient(var(--honey-100), var(--surface) 7rem); }
 .slot__now {
-  margin-left: auto; padding: .1rem .6rem; border-radius: 999px;
+  padding: .1rem .6rem; border-radius: 999px;
   background: var(--charcoal-900); color: var(--honey-500); font-size: .8rem; font-weight: 800;
 }
 

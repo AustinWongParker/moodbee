@@ -5,9 +5,23 @@ import { session } from "../layout.js";
 
 const SLOTS = [
   { key: "morning", label: "Morning", hint: "How did the day start?" },
-  { key: "afternoon", label: "Afternoon & evening", hint: "How was the middle of the day?" },
+  { key: "afternoon", label: "Afternoon", hint: "How was the afternoon and evening?" },
   { key: "night", label: "Night", hint: "How are you winding down?" },
 ];
+// Same icons as the dashboard: sunrise, sun, moon (fixed markup, no user data).
+const SLOT_ICON = {
+  morning: '<path d="M4 18h16M7 18a5 5 0 0 1 10 0M12 7v3M5.6 10.6l1.8 1.8M18.4 10.6l-1.8 1.8M3 14.5h2M19 14.5h2"/>',
+  afternoon: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M3 12h2M19 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  night: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+};
+function svgIcon(paths, className) {
+  const span = document.createElement("span");
+  span.className = className;
+  span.setAttribute("aria-hidden", "true");
+  span.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+    stroke-linejoin="round">${paths}</svg>`;
+  return span;
+}
 const MOODS = [
   { value: 1, name: "mad", label: "Mad" },
   { value: 2, name: "upset", label: "Upset" },
@@ -27,6 +41,8 @@ const state = {
   drafts: {},    // slot -> { mood, note, tagIds: Set }
   editing: {},   // slot -> true while the form is open
   addingTag: {}, // slot -> true while the "add tag" form is open
+  open: {},      // slot -> true/false once the user opens or folds a card; otherwise the clock decides
+  shownSlot: null, // the part of the day (device clock) the cards were last arranged for
 };
 
 const $ = (id) => document.getElementById(id);
@@ -98,27 +114,58 @@ function render() {
   $("day-next").disabled = state.date >= state.today;
   $("day-today").hidden = isToday;
 
-  slotsEl.replaceChildren(...SLOTS.map((s) => renderCard(s, isToday && s.key === currentSlot())));
+  state.shownSlot = currentSlot();
+  slotsEl.replaceChildren(...SLOTS.map((s) => renderCard(s, isToday && s.key === state.shownSlot)));
+}
+
+// Open by default: on today, only the part of the day the device's clock is in; on an earlier day, all of them.
+// A card being edited stays open, and the user's own open/fold choice wins until the day changes.
+function isOpen(slotKey) {
+  if (state.open[slotKey] !== undefined) return state.open[slotKey];
+  if (state.editing[slotKey] && state.entries[slotKey]) return true;
+  return state.date !== state.today || slotKey === currentSlot();
+}
+
+function toggle(slotKey) {
+  state.open[slotKey] = !isOpen(slotKey);
+  rerender(slotKey, `#slot-${slotKey}-toggle`);
 }
 
 function renderCard(slot, isNow) {
   const entry = state.entries[slot.key];
   const editing = !entry || state.editing[slot.key];
+  const open = isOpen(slot.key);
   const headingId = `slot-${slot.key}-title`;
+  const bodyId = `slot-${slot.key}-body`;
   const card = h("li", {
-    class: `card slot${isNow ? " slot--now" : ""}${entry ? " slot--saved" : ""}`,
+    class: `card slot${isNow ? " slot--now" : ""}${entry ? " slot--saved" : ""}${open ? "" : " slot--folded"}`,
     id: `slot-${slot.key}`,
     "aria-labelledby": headingId,
   });
-  const head = h("div", { class: "slot__head" },
-    h("h2", { id: headingId, text: slot.label }),
+  // Folded, the header still says how that check-in went: its face, or "Not yet".
+  const status = entry
+    ? h("span", { class: "slot__toggle-status" },
+        h("img", { class: "slot__toggle-face", src: faceSrc(entry.mood), alt: "", width: 28, height: 28 }),
+        h("span", { text: mood(entry.mood).label }))
+    : h("span", { class: "slot__toggle-status slot__toggle-status--empty", text: "Not yet" });
+  const toggleBtn = h("button", {
+    class: "slot__toggle", type: "button", id: `slot-${slot.key}-toggle`,
+    "aria-expanded": open ? "true" : "false", "aria-controls": bodyId, onclick: () => toggle(slot.key),
+  },
+    svgIcon(SLOT_ICON[slot.key], "slot__toggle-icon"),
+    h("span", { class: "slot__toggle-label", text: slot.label }),
+    isNow ? h("span", { class: "slot__now", text: "Now" }) : null,
     entry?.is_public && !editing
       ? h("span", { class: "slot__public", title: "Shared with the busy bees" }, "Public",
           h("span", { class: "visually-hidden", text: ": shared anonymously" }))
       : null,
-    isNow ? h("span", { class: "slot__now", text: "Now" }) : null,
+    status,
+    svgIcon('<path d="M6 9l6 6 6-6"/>', "slot__toggle-chevron"),
   );
-  card.append(head, editing ? renderForm(slot, entry) : renderSaved(slot, entry));
+  const head = h("h2", { class: "slot__head", id: headingId }, toggleBtn);
+  const body = h("div", { class: "slot__body", id: bodyId, hidden: !open },
+    editing ? renderForm(slot, entry) : renderSaved(slot, entry));
+  card.append(head, body);
   return card;
 }
 
@@ -410,6 +457,9 @@ async function load(date) {
     state.drafts = {};
     state.editing = {};
     state.addingTag = {};
+    state.open = {};
+    const linked = /^#slot-(morning|afternoon|night)$/.exec(location.hash);
+    if (linked) state.open[linked[1]] = true;  // arriving from the dashboard: open the one asked for
     render();
   } catch (e) {
     showError(e.message);
@@ -441,5 +491,16 @@ await load(requestedDate() || "9999-12-31");
 const target = /^#slot-(morning|afternoon|night)$/.test(location.hash) && document.querySelector(location.hash);
 if (target) {
   target.scrollIntoView({ block: "start" });
-  target.querySelector("input, button")?.focus({ preventScroll: true });
+  target.querySelector(".slot__body input, .slot__body button")?.focus({ preventScroll: true });
 }
+
+// Follow the clock: when morning turns to afternoon (and so on) while the page is open, open the new part of
+// the day and fold the rest, unless the user is in the middle of filling one in.
+setInterval(() => {
+  if (state.date !== state.today || currentSlot() === state.shownSlot) return;
+  const busy = SLOTS.some((s) => state.drafts[s.key] && (state.drafts[s.key].mood || state.drafts[s.key].note)
+    || state.editing[s.key]);
+  if (busy) return;
+  state.open = {};
+  render();
+}, 60 * 1000);
