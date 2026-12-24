@@ -8,6 +8,10 @@ Rules, enforced here on the server:
 - Sent: dates, time of day, mood, tags, notes and weather of the period. Never the email or any other identity.
 - Note text is passed as data inside <diary> tags, and the model is told never to follow instructions in it.
 
+Model: AI_SUMMARY_MODEL (environment), default MODEL. A short, kind diary summary doesn't need the biggest
+model, so the default is the current Sonnet at low effort. Models that support server-side fallback
+(FALLBACK_MODELS) get it, so a request a safety check declines is retried on another model in the same call.
+
 Tests inject a fake client: `app.config["ANTHROPIC_CLIENT_FACTORY"] = lambda api_key: FakeClient()`.
 """
 import json
@@ -23,12 +27,18 @@ from .weather import condition, local_today
 
 log = logging.getLogger(__name__)
 
-MODEL = "claude-opus-5-5"
+MODEL = "claude-sonnet-5-6"  # default; AI_SUMMARY_MODEL overrides it
 MAX_TOKENS = 3000           # hard cap on the reply (thinking included)
 PERIOD_DAYS = 30
 MIN_ENTRIES = 5
 DEFAULT_DAILY_CAP = 50
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
+# Models that accept server-side fallback (Claude docs, Refusals and fallback > Server-side fallback).
+# Others (such as claude-haiku-5-5) are sent without it; a refusal there is reported as "refused".
+FALLBACK_MODELS = frozenset({
+    "claude-fable-5-2", "claude-fable-5-1", "claude-fable-5", "claude-opus-5-6", "claude-opus-5-5",
+    "claude-opus-5", "claude-sonnet-5-6", "claude-sonnet-5-5",
+})
 PENDING = ""                # text of a reserved, not yet written summary
 _reserve_lock = threading.Lock()
 
@@ -61,6 +71,10 @@ class SummaryError(Exception):
     def __init__(self, message: str, status: int = 400, code: str = "error"):
         super().__init__(message)
         self.message, self.status, self.code = message, status, code
+
+
+def model() -> str:
+    return os.environ.get("AI_SUMMARY_MODEL", "").strip() or MODEL
 
 
 def daily_cap() -> int:
@@ -210,16 +224,18 @@ def _ask_claude(diary: dict) -> tuple[str, str]:
         api_errors = (anthropic.APIError,)
     except ImportError:  # pragma: no cover
         api_errors = ()
+    name = model()
+    request = dict(
+        model=name,
+        max_tokens=MAX_TOKENS,
+        system=SYSTEM_PROMPT,
+        messages=[{"role": "user", "content": _diary_message(diary)}],
+        output_config={"effort": "low"},  # thinking is adaptive by default on current models
+    )
+    if name in FALLBACK_MODELS:
+        request.update(betas=[FALLBACK_BETA], fallbacks="default")
     try:
-        response = _client().beta.messages.create(
-            model=MODEL,
-            max_tokens=MAX_TOKENS,
-            system=SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": _diary_message(diary)}],
-            output_config={"effort": "low"},
-            betas=[FALLBACK_BETA],
-            fallbacks="default",
-        )
+        response = _client().beta.messages.create(**request)
     except api_errors as err:
         log.warning("AI summary request failed: %s", type(err).__name__)
         raise SummaryError("The AI summary service didn't answer. Please try again later.", 502, "api_error")
@@ -230,4 +246,4 @@ def _ask_claude(diary: dict) -> tuple[str, str]:
     if not text:
         raise SummaryError("The summary came back empty. Please try again later.", 502, "empty")
 
-    return text[:4000], getattr(response, "model", None) or MODEL
+    return text[:4000], getattr(response, "model", None) or name

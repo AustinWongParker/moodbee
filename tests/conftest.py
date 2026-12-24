@@ -16,6 +16,7 @@ def make_app(tmp_path, **overrides):
         "SQLALCHEMY_DATABASE_URI": "sqlite://",
         "MAIL_BACKEND": "memory",
         "TESTING": True,
+        "PUBLIC_CACHE_SECONDS": 0,  # tests change data between requests; the cache tests turn it on
     }
     config.update(overrides)
     app = create_app(config)

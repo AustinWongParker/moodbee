@@ -163,3 +163,27 @@ def test_turning_off_blocks_again(app, client, fake):
     opt_in(client, False)
     assert post(client, "/api/insights/summary").status_code == 403
     assert fake.requests == []
+
+
+def test_default_model_is_cheaper_and_asks_for_fallback(app, client, fake, monkeypatch):
+    monkeypatch.delenv("AI_SUMMARY_MODEL", raising=False)
+    setup_user(app, client)
+    opt_in(client)
+    assert post(client, "/api/insights/summary").status_code == 200
+    [request] = fake.requests
+    assert request["model"] == ai_summary.MODEL == "claude-sonnet-5-6"
+    assert request["betas"] == [ai_summary.FALLBACK_BETA] and request["fallbacks"] == "default"
+    assert request["output_config"] == {"effort": "low"}
+    assert "thinking" not in request and "temperature" not in request
+
+
+def test_model_from_environment_without_fallback_where_unsupported(app, client, fake, monkeypatch):
+    monkeypatch.setenv("AI_SUMMARY_MODEL", "claude-haiku-5-5")
+    setup_user(app, client)
+    opt_in(client)
+    r = post(client, "/api/insights/summary")
+    assert r.status_code == 200
+    [request] = fake.requests
+    assert request["model"] == "claude-haiku-5-5"
+    assert "betas" not in request and "fallbacks" not in request
+    assert r.get_json()["summary"]["model"] == "claude-haiku-5-5"

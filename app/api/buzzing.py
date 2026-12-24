@@ -21,6 +21,12 @@ points sent, because points carry no user id on purpose:
   sits at the average of its users' 0.1° grid points and has counts, the average mood, the mood mix and the
   latest few notes, which the map already shows on each face. Each point says which hive it is in, if any.
 - Both are counted on the 0.1° grid point, never the exact place.
+- Quiet squares: a point from a 0.1° square where fewer than SPARSE_MIN_BEES different users checked in during
+  the window is placed in its SPARSE_GRID square instead (about 110 km across, at its centre with a wider
+  jitter), so someone alone in a rural square can't be pinned to it.
+
+The answer is the same for everyone who asks for the same area and window, so it is kept for a minute
+(app/cache.py) and only the viewer's own area is added to it afterwards.
 """
 import math
 import hashlib
@@ -30,6 +36,7 @@ from zoneinfo import ZoneInfo
 
 from flask import Blueprint, current_app, jsonify, request
 
+from .. import cache
 from ..auth import current_user, login_required
 from ..extensions import limiter
 from ..models import EVENT_SCOPES, MOODS, MoodEntry, User, db, utcnow
@@ -46,6 +53,9 @@ HEAT_SIZES = (0.5, 1, 2, 4, 8)  # degrees across (at the equator) of each size o
 HEAT_MIN_BEES = 3            # a heat cell needs at least this many different users to be shown
 HIVE_MIN_BEES = 11           # a hive needs more than 10 different users
 HIVE_NOTES = 5               # latest notes shown when a hive is opened
+SPARSE_MIN_BEES = 3          # fewer different users than this in a 0.1° square: place its points coarser
+SPARSE_GRID = 1.0            # degrees; the square those points are placed in instead
+SPARSE_JITTER = 0.4          # degrees; their jitter around that square's centre
 # When each check-in was felt, roughly, in the user's own time zone (see estimated_time).
 SLOT_TIMES = {"morning": time(9), "afternoon": time(15), "night": time(21)}
 
@@ -60,15 +70,34 @@ def grid_point(latitude: float, longitude: float) -> tuple[float, float]:
     return round(round(latitude / GRID) * GRID, 1), round(round(longitude / GRID) * GRID, 1)
 
 
+def _jitter(entry_id: int, secret: str, size: float) -> tuple[float, float]:
+    """A stable offset of at most size degrees in each direction, the same every time for one check-in."""
+    digest = hmac.new(secret.encode(), f"buzzing:{entry_id}".encode(), hashlib.sha256).digest()
+    jx = (int.from_bytes(digest[:4], "big") / 0xFFFFFFFF * 2 - 1) * size
+    jy = (int.from_bytes(digest[4:8], "big") / 0xFFFFFFFF * 2 - 1) * size
+    return jy, jx
+
+
+def _place(lat: float, lon: float) -> tuple[float, float]:
+    lat, lon = round(lat, 3), round(lon, 3)
+    return max(-85.0, min(85.0, lat)), round(((lon + 180) % 360) - 180, 3)
+
+
 def coarse_point(entry_id: int, latitude: float, longitude: float, secret: str) -> tuple[float, float]:
     """The rough spot shown on the map: snapped to GRID, then a stable jitter of at most JITTER."""
-    digest = hmac.new(secret.encode(), f"buzzing:{entry_id}".encode(), hashlib.sha256).digest()
-    jx = (int.from_bytes(digest[:4], "big") / 0xFFFFFFFF * 2 - 1) * JITTER
-    jy = (int.from_bytes(digest[4:8], "big") / 0xFFFFFFFF * 2 - 1) * JITTER
+    jy, jx = _jitter(entry_id, secret, JITTER)
     glat, glon = grid_point(latitude, longitude)
-    lat = round(glat + jy, 3)
-    lon = round(glon + jx, 3)
-    return max(-85.0, min(85.0, lat)), ((lon + 180) % 360) - 180
+    return _place(glat + jy, glon + jx)
+
+
+def sparse_point(entry_id: int, latitude: float, longitude: float, secret: str) -> tuple[float, float]:
+    """The spot for a check-in from a quiet square: the centre of its SPARSE_GRID square (worked out from the
+    0.1° grid point, never the exact place), then a stable jitter of at most SPARSE_JITTER."""
+    jy, jx = _jitter(entry_id, secret, SPARSE_JITTER)
+    glat, glon = grid_point(latitude, longitude)
+    clat = (math.floor(glat / SPARSE_GRID) + 0.5) * SPARSE_GRID
+    clon = (math.floor(glon / SPARSE_GRID) + 0.5) * SPARSE_GRID
+    return _place(clat + jy, clon + jx)
 
 
 # --- Heat: a honeycomb of pointy-top hexagons in Web Mercator (x = longitude, y = Mercator y, both radians) ---
@@ -116,16 +145,26 @@ def hex_ring(q: int, r: int, size: float) -> list[list[float]]:
     return ring
 
 
-def heat_levels(found) -> list[dict]:
-    """For each size in HEAT_SIZES, the hexagons with at least HEAT_MIN_BEES users: check-ins and users in each."""
+def squares(found) -> dict[tuple[float, float], dict]:
+    """Check-ins and different users in each 0.1° grid square: {grid point: {"checkins": n, "users": {ids}}}."""
+    out: dict[tuple[float, float], dict] = {}
+    for _moment, row in found:
+        square = out.setdefault(grid_point(row.latitude, row.longitude), {"checkins": 0, "users": set()})
+        square["checkins"] += 1
+        square["users"].add(row.user_id)
+    return out
+
+
+def heat_levels(by_square) -> list[dict]:
+    """For each size in HEAT_SIZES, the hexagons with at least HEAT_MIN_BEES users: check-ins and users in each.
+    by_square is squares(found): every check-in is counted on its grid point, so each point is placed once."""
     levels = []
     for size in HEAT_SIZES:
         cells: dict[tuple[int, int], dict] = {}
-        for _moment, entry, owner in found:
-            key = hex_cell(*grid_point(owner.latitude, owner.longitude), size)
-            cell = cells.setdefault(key, {"checkins": 0, "users": set()})
-            cell["checkins"] += 1
-            cell["users"].add(owner.id)
+        for point, square in by_square.items():
+            cell = cells.setdefault(hex_cell(*point, size), {"checkins": 0, "users": set()})
+            cell["checkins"] += square["checkins"]
+            cell["users"] |= square["users"]
         levels.append({
             "size": size,
             "cells": [
@@ -138,33 +177,40 @@ def heat_levels(found) -> list[dict]:
 
 # --- Hives ---
 
-def hive_key(owner: User) -> tuple[str, str]:
+def hive_key(owner) -> tuple[str, str]:
     return rough_place(owner), owner.country_code or ""
 
 
-def find_hives(found, now) -> tuple[list[dict], dict]:
-    """Places with at least HIVE_MIN_BEES different users, busiest first, and {hive_key: hive id}."""
+def preview(note: str) -> str:
+    note = note.strip()
+    return note[:NOTE_PREVIEW - 1].rstrip() + "…" if len(note) > NOTE_PREVIEW else note
+
+
+def find_hives(found, now, notes_of) -> tuple[list[dict], dict]:
+    """Places with at least HIVE_MIN_BEES different users, busiest first, and {hive_key: hive id}.
+    found: [(moment, row)] newest first. notes_of(entry ids) gives {id: note} for the latest notes."""
     groups: dict[tuple[str, str], list] = {}
-    for row in found:
-        groups.setdefault(hive_key(row[2]), []).append(row)
+    for item in found:
+        groups.setdefault(hive_key(item[1]), []).append(item)
     hives = []
     for key, rows in groups.items():
-        owners = {owner.id: owner for _m, _e, owner in rows}
+        owners = {row.user_id: row for _m, row in rows}
         if len(owners) < HIVE_MIN_BEES:
             continue
         spots = [grid_point(o.latitude, o.longitude) for o in owners.values()]
-        moods = [entry.mood for _m, entry, _o in rows]
+        moods = [row.mood for _m, row in rows]
         average = sum(moods) / len(moods)
+        # Newest first, as found is sorted. A few spare, in case some notes are only spaces.
+        latest = [(m, row) for m, row in rows if row.has_note][:HIVE_NOTES * 3]
+        texts = notes_of([row.entry_id for _m, row in latest])
         notes = []
-        for moment, entry, owner in rows:  # newest first, as found is sorted
-            note = entry.note.strip()
+        for moment, row in latest:
+            note = preview(texts.get(row.entry_id, ""))
             if not note:
                 continue
-            if len(note) > NOTE_PREVIEW:
-                note = note[:NOTE_PREVIEW - 1].rstrip() + "…"
-            notes.append({"mood": entry.mood, "face": f"{MOODS[entry.mood]}{entry.mood}", "slot": entry.slot,
+            notes.append({"mood": row.mood, "face": f"{MOODS[row.mood]}{row.mood}", "slot": row.slot,
                           "note": note, "minutes_ago": int((now - moment).total_seconds() // 300) * 5,
-                          "simulated": owner.is_bot})
+                          "simulated": row.is_bot})
             if len(notes) == HIVE_NOTES:
                 break
         hives.append({
@@ -202,7 +248,7 @@ def estimated_time(entry: MoodEntry, user: User) -> datetime:
     return min(slot_utc, entry.created_at)
 
 
-def rough_place(user: User) -> str:
+def rough_place(user) -> str:
     """City and region (or country), never more: "Austin, Texas"."""
     city = (user.place_name or "").split(",")[0].strip()
     parts = [p for p in (city, user.region or user.country_name) if p]
@@ -233,19 +279,46 @@ def buzzing():
     if hours not in HOURS:
         return jsonify(error="hours must be 24 or 168."), 400
 
+    if scope == "local":
+        if not (user.region and user.country_code):
+            return jsonify(error="Set your area in Settings to see your region."), 400
+        area = (user.country_code, user.region)
+    elif scope == "country":
+        if not user.country_code:
+            return jsonify(error="Set your area in Settings to see your country."), 400
+        area = (user.country_code,)
+    else:
+        area = ()
+    data = cache.cached(("buzzing", scope, hours, area), lambda: build(scope, hours, area))
+    return jsonify(scope=scope, hours=hours, viewer=viewer_area(user), **data)
+
+
+# Only what the map needs: no email, and the note text is read later, only for the check-ins that are shown.
+COLUMNS = (
+    MoodEntry.id.label("entry_id"), MoodEntry.date, MoodEntry.slot, MoodEntry.mood, MoodEntry.created_at,
+    (MoodEntry.note != "").label("has_note"),
+    User.id.label("user_id"), User.latitude, User.longitude, User.place_name, User.region, User.country_code,
+    User.country_name, User.timezone, User.is_bot,
+)
+
+
+def _notes(ids) -> dict[int, str]:
+    if not ids:
+        return {}
+    return dict(db.session.execute(db.select(MoodEntry.id, MoodEntry.note).where(MoodEntry.id.in_(ids))).all())
+
+
+def build(scope: str, hours: int, area: tuple) -> dict:
+    """Everything the map shows for one area and window, the same for every viewer."""
     query = (
-        db.select(MoodEntry, User)
+        db.select(*COLUMNS)
         .join(User, MoodEntry.user_id == User.id)
         .where(MoodEntry.is_public.is_(True), User.latitude.is_not(None), User.longitude.is_not(None))
     )
     if scope == "local":
-        if not (user.region and user.country_code):
-            return jsonify(error="Set your area in Settings to see your region."), 400
-        query = query.where(User.region == user.region, User.country_code == user.country_code)
+        query = query.where(User.country_code == area[0], User.region == area[1])
     elif scope == "country":
-        if not user.country_code:
-            return jsonify(error="Set your area in Settings to see your country."), 400
-        query = query.where(User.country_code == user.country_code)
+        query = query.where(User.country_code == area[0])
 
     now = utcnow()
     since = now - timedelta(hours=hours)
@@ -254,46 +327,46 @@ def buzzing():
     query = query.where(MoodEntry.date >= first_day).order_by(MoodEntry.date.desc()).limit(SCAN_LIMIT)
 
     found = []
-    for entry, owner in db.session.execute(query):
-        moment = estimated_time(entry, owner)
+    for row in db.session.execute(query):
+        moment = estimated_time(row, row)
         if since <= moment <= now:
-            found.append((moment, entry, owner))
-    found.sort(key=lambda row: row[0], reverse=True)
+            found.append((moment, row))
+    found.sort(key=lambda item: item[0], reverse=True)
     total = len(found)
 
-    hives, hive_ids = find_hives(found, now)
+    by_square = squares(found)
+    hives, hive_ids = find_hives(found, now, _notes)
     secret = current_app.config["SECRET_KEY"]
+    shown = found[:MAX_POINTS]
+    texts = _notes([row.entry_id for _m, row in shown if row.has_note])
     points = []
-    for moment, entry, owner in found[:MAX_POINTS]:
-        lat, lon = coarse_point(entry.id, owner.latitude, owner.longitude, secret)
-        note = entry.note.strip()
-        if len(note) > NOTE_PREVIEW:
-            note = note[:NOTE_PREVIEW - 1].rstrip() + "…"
+    for moment, row in shown:
+        if len(by_square[grid_point(row.latitude, row.longitude)]["users"]) >= SPARSE_MIN_BEES:
+            lat, lon = coarse_point(row.entry_id, row.latitude, row.longitude, secret)
+        else:
+            lat, lon = sparse_point(row.entry_id, row.latitude, row.longitude, secret)
         points.append({
             "lat": lat,
             "lon": lon,
-            "mood": entry.mood,
-            "face": f"{MOODS[entry.mood]}{entry.mood}",
-            "slot": entry.slot,
-            "note": note,
+            "mood": row.mood,
+            "face": f"{MOODS[row.mood]}{row.mood}",
+            "slot": row.slot,
+            "note": preview(texts.get(row.entry_id, "")),
             "minutes_ago": int((now - moment).total_seconds() // 300) * 5,
-            "place": rough_place(owner),
-            "region": owner.region,
-            "country_code": owner.country_code,
-            "simulated": owner.is_bot,
-            "hive": hive_ids.get(hive_key(owner)),
+            "place": rough_place(row),
+            "region": row.region,
+            "country_code": row.country_code,
+            "simulated": row.is_bot,
+            "hive": hive_ids.get(hive_key(row)),
         })
 
-    return jsonify(
-        scope=scope,
-        hours=hours,
-        viewer=viewer_area(user),
+    return dict(
         points=points,
         total=total,
         capped=total > len(points),
         limit=MAX_POINTS,
         simulated=sum(1 for p in points if p["simulated"]),
-        heat={"min_bees": HEAT_MIN_BEES, "levels": heat_levels(found)},
+        heat={"min_bees": HEAT_MIN_BEES, "levels": heat_levels(by_square)},
         hives=hives,
         hive_min_bees=HIVE_MIN_BEES,
     )
