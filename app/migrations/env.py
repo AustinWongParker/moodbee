@@ -92,7 +92,8 @@ def run_migrations_online():
     connectable = get_engine()
 
     with connectable.connect() as connection:
-        if connection.dialect.name == "sqlite":
+        sqlite = connection.dialect.name == "sqlite"
+        if sqlite:
             # SQLite changes a table by building a new one and dropping the old. With foreign keys on (the app
             # turns them on for every connection), dropping `user` would delete every row that points at it,
             # through ON DELETE CASCADE: all check-ins, tags and weather. So migrations run with them off.
@@ -100,14 +101,23 @@ def run_migrations_online():
             connection.commit()
             connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
             connection.commit()
-        context.configure(
-            connection=connection,
-            target_metadata=get_metadata(),
-            **conf_args
-        )
+        try:
+            context.configure(
+                connection=connection,
+                target_metadata=get_metadata(),
+                **conf_args
+            )
 
-        with context.begin_transaction():
-            context.run_migrations()
+            with context.begin_transaction():
+                context.run_migrations()
+        finally:
+            if sqlite:
+                # This connection goes back to the pool and then serves the app's own requests (wsgi.py runs
+                # the migrations in the server process), so foreign keys must be on again: without them,
+                # deleting an account would leave its check-ins and sessions behind for the next new account.
+                connection.commit()
+                connection.exec_driver_sql("PRAGMA foreign_keys=ON")
+                connection.commit()
 
 
 if context.is_offline_mode():

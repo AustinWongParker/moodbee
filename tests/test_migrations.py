@@ -38,3 +38,33 @@ def test_migrations_keep_check_ins(tmp_path):
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
     finally:
         conn.close()
+
+
+def test_after_migrations_deleting_an_account_deletes_its_data(tmp_path):
+    """The connection the migrations used goes back to the pool: foreign keys must be on again on it, or a
+    deleted account's check-ins and sessions stay behind, and the next new account (same id) inherits them."""
+    from datetime import date
+
+    from app.auth import issue_token
+    from app.models import AuthToken, MoodEntry, User, db
+
+    path = tmp_path / "moodbee.db"
+    app = make_app(tmp_path, SQLALCHEMY_DATABASE_URI=f"sqlite:///{path.as_posix()}")
+    with app.app_context():
+        db.drop_all()
+        db.session.remove()
+        db.engine.dispose()
+        upgrade()
+
+        assert db.session.execute(db.text("PRAGMA foreign_keys")).scalar() == 1
+        user = User(email="gone@moodbee.test")
+        db.session.add(user)
+        db.session.flush()
+        db.session.add(MoodEntry(user_id=user.id, date=date(2026, 12, 1), slot="morning", mood=4, note="secret"))
+        issue_token(user, "web")
+        db.session.commit()
+
+        db.session.execute(db.delete(User).where(User.id == user.id))  # a plain delete: the database cascades
+        db.session.commit()
+        assert db.session.scalar(db.select(db.func.count()).select_from(MoodEntry)) == 0
+        assert db.session.scalar(db.select(db.func.count()).select_from(AuthToken)) == 0
