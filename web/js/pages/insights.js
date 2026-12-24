@@ -94,7 +94,7 @@ function tipLine(color, label, value) {
 function rangeText(r) {
   if (!r.custom) return `in the last ${r.days} days`;
   const opts = { day: "numeric", month: "short", year: "numeric" };
-  return `from ${dayLabel(r.start, opts)} to ${dayLabel(r.end, opts)}`;
+  return `from ${dayLabel(r.start, opts)} to ${r.end === r.today ? "today" : dayLabel(r.end, opts)}`;
 }
 
 // --- Summary tiles ------------------------------------------------------------------------------
@@ -468,6 +468,17 @@ function drawScatter(box, w) {
 
 // --- Tags (diverging bars) ----------------------------------------------------------------------
 
+// How big a change in average mood is, in words. Moods are 1 (mad) to 5 (great), so 1.0 is a whole step,
+// like neutral to happy.
+function changeWords(d) {
+  const a = Math.abs(d);
+  if (a < 0.15) return "no real difference";
+  const dir = d > 0 ? "better" : "worse";
+  if (a < 0.4) return `a little ${dir}`;
+  if (a < 0.8) return dir;
+  return `much ${dir}`;
+}
+
 function renderTags() {
   const body = $("tags-body");
   body.replaceChildren();
@@ -476,53 +487,62 @@ function renderTags() {
     return;
   }
   const all = data.tags.flatMap((g) => g.tags).filter((t) => t.enough && t.effect !== null);
-  const maxAbs = Math.max(0.5, ...all.map((t) => Math.abs(t.effect)));
   const onDays = (name) => (/^(walked|saw|slept|ate|had|went|did|cooked|played|worked|read|ran)\b/i.test(name)
     ? `On days you ${name}` : `On days with \u201c${name}\u201d`);
   const up = all.length ? all.reduce((a, b) => (b.effect > a.effect ? b : a)) : null;
   const down = all.length ? all.reduce((a, b) => (b.effect < a.effect ? b : a)) : null;
-  // "On days you walked the dog, your mood was 0.4 higher than on days you didn't (3.8 vs 3.4)."
-  const sentence = (t) => `${onDays(t.name)}, your mood was ${Math.abs(t.effect).toFixed(1)} `
-    + `${t.effect > 0 ? "higher" : "lower"} than on days without it (${fmt1(t.mood_with)} vs ${fmt1(t.mood_without)} out of 5).`;
+  const sentence = (t) => `${onDays(t.name)}, your mood was ${changeWords(t.effect)} than on other days.`;
   const verdict = el("div", "ins-verdict");
   if (up && up.effect >= 0.2) verdict.append(el("p", "", sentence(up)));
   if (down && down.effect <= -0.2) verdict.append(el("p", "", sentence(down)));
   if (verdict.childElementCount) body.append(verdict);
-  // Axis above the bars: what left and right mean.
-  const axis = el("div", "tags__row tags__axis");
-  axis.setAttribute("aria-hidden", "true");
-  const axisTrack = el("div", "tags__axis-track");
-  const axisEnd = (cls, before, after) => {
-    const span = el("span", cls, before);
-    span.append(el("span", "tags__axis-mood", " mood"), after);
-    return span;
-  };
-  axisTrack.append(axisEnd("tags__axis-down", "\u2190 Worse", ""), axisEnd("tags__axis-up", "Better", " \u2192"));
-  axis.append(el("div", "tags__axis-label", "Tag"), axisTrack, el("div", "tags__axis-value", "Change"));
-  body.append(axis);
-  for (const group of data.tags) {
+
+  const legend = el("div", "tags__legend");
+  const withKey = el("span", "tags__legend-item");
+  withKey.append(el("span", "tags__dot tags__dot--with tags__dot--key"), el("span", "", "days with the tag"));
+  const withoutKey = el("span", "tags__legend-item");
+  withoutKey.append(el("span", "tags__dot tags__dot--without tags__dot--key"), el("span", "", "days without it"));
+  legend.append(withKey, withoutKey);
+  body.append(legend);
+
+  const pos = (v) => `${((v - 1) / 4) * 100}%`;
+  const scale = el("div", "tags__row tags__scale");
+  scale.setAttribute("aria-hidden", "true");
+  const faces = el("span", "dots__faces");
+  for (let v = 1; v <= 5; v++) faces.append(face(v, 36));
+  scale.append(el("span"), faces, el("span"));
+
+  for (const [index, group] of data.tags.entries()) {
     const section = el("div", "tags__group");
     section.append(el("h3", "", group.label));
+    if (index === 0) section.append(scale);
     for (const t of group.tags) {
       const row = el("div", `tags__row${t.enough ? "" : " tags__row--few"}`);
       const label = el("div", "tags__label");
-      label.append(el("span", "", t.name), el("small", "", t.enough && t.mood_with != null && t.mood_without != null
-        ? `${fmt1(t.mood_with)} with it (${plural(t.days_with, "day")}) · ${fmt1(t.mood_without)} without (${t.days_without})`
-        : `${plural(t.days_with, "day")} with · ${t.days_without} without`));
-      const track = el("div", "tags__track");
-      const zero = el("span", "tags__zero");
-      track.append(zero);
+      label.append(el("span", "tags__name", t.name), el("small", "", `${plural(t.days_with, "day")} with · ${t.days_without} without`));
+      const track = el("div", "dots__track");
+      for (let v = 1; v <= 5; v++) {
+        const tick = el("span", "dots__tick");
+        tick.style.left = pos(v);
+        track.append(tick);
+      }
       let value;
       if (t.enough && t.effect !== null) {
-        const bar = el("span", `tags__bar ${t.effect >= 0 ? "tags__bar--up" : "tags__bar--down"}`);
-        bar.style.width = `${(Math.abs(t.effect) / maxAbs) * 50}%`;
-        bar.title = `With: ${fmt1(t.mood_with)} · without: ${fmt1(t.mood_without)}`;
-        track.append(bar);
-        const same = Math.abs(t.effect) < 0.1;
-        value = el("strong", `tags__value${same ? "" : t.effect > 0 ? " tags__value--up" : " tags__value--down"}`,
-          same ? "about the same" : `${signed(t.effect)} ${t.effect > 0 ? "better" : "worse"}`);
-        row.setAttribute("aria-label", `${t.name}: mood ${fmt1(t.mood_with)} with it, ${fmt1(t.mood_without)} without, `
-          + (same ? "about the same." : `${Math.abs(t.effect).toFixed(1)} ${t.effect > 0 ? "better" : "worse"}.`));
+        const lo = Math.min(t.mood_with, t.mood_without);
+        const link = el("span", `tags__link ${t.effect >= 0 ? "tags__link--up" : "tags__link--down"}`);
+        link.style.left = pos(lo);
+        link.style.width = `${(Math.abs(t.mood_with - t.mood_without) / 4) * 100}%`;
+        const without = el("span", "tags__dot tags__dot--without");
+        without.style.left = pos(t.mood_without);
+        without.title = `Without: ${fmt1(t.mood_without)} out of 5`;
+        const withDot = el("span", "tags__dot tags__dot--with");
+        withDot.style.left = pos(t.mood_with);
+        withDot.title = `With ${t.name}: ${fmt1(t.mood_with)} out of 5`;
+        track.append(link, without, withDot);
+        const words = changeWords(t.effect);
+        const same = words === "no real difference";
+        value = el("strong", `tags__value${same ? "" : t.effect > 0 ? " tags__value--up" : " tags__value--down"}`, words);
+        row.setAttribute("aria-label", `${t.name}: mood ${fmt1(t.mood_with)} out of 5 with it, ${fmt1(t.mood_without)} without. ${words}.`);
       } else {
         value = el("span", "tags__value tags__value--few", "too few days");
       }
@@ -531,7 +551,7 @@ function renderTags() {
     }
     body.append(section);
   }
-  body.append(el("p", "ins-basis", `Mood is scored 1 (mad) to 5 (great). The change is the average with the tag minus the average without it. A tag needs at least 3 days with it and 3 without, and ${data.min_days} days in all, before it's compared. These are patterns, not proof that one thing causes another.`));
+  body.append(el("p", "ins-basis", `Each dot is your average mood on those days, on the scale from mad to great. A tag needs at least 3 days with it and 3 without, and ${data.min_days} days in all, before it's compared. These are patterns, not proof that one thing causes another.`));
 }
 
 // --- Words --------------------------------------------------------------------------------------
@@ -690,9 +710,10 @@ const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2,
 function openCustom() {
   const startBox = $("custom-start");
   const endBox = $("custom-end");
-  const end = data?.range?.end || isoDay(new Date());
-  endBox.max = startBox.max = end;
-  if (!endBox.value) endBox.value = end;
+  const today = data?.range?.today || isoDay(new Date());
+  endBox.max = startBox.max = today;
+  endBox.value = today;  // a custom range ends today unless the user picks another day
+  showTodayAlias();
   if (!startBox.value) {
     const d = parseDay(endBox.value);
     d.setDate(d.getDate() - 29);
@@ -701,6 +722,12 @@ function openCustom() {
   customForm.hidden = false;
   startBox.focus();
 }
+// "today" next to the To box while it is set to today
+function showTodayAlias() {
+  const endBox = $("custom-end");
+  $("custom-end-today").hidden = endBox.value !== endBox.max;
+}
+$("custom-end").addEventListener("input", showTodayAlias);
 customForm.addEventListener("submit", (event) => {
   event.preventDefault();
   load({ start: $("custom-start").value, end: $("custom-end").value });

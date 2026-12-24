@@ -306,6 +306,7 @@ def insights():
     ).scalars().all()
     data = build_insights(user, start, end, entries, weather_rows, custom)
     data["weather"]["fetch_ok"] = weather_status["ok"]
+    data["range"]["today"] = today.isoformat()  # the user's today, for the custom range's "to today"
     return jsonify(data)
 
 

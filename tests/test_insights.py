@@ -190,7 +190,8 @@ def test_custom_range(app, client):
     r = client.get(f"/api/insights?start={start.isoformat()}&end={end.isoformat()}")
     assert r.status_code == 200
     data = r.get_json()
-    assert data["range"] == {"days": 10, "start": start.isoformat(), "end": end.isoformat(), "custom": True}
+    assert data["range"] == {"days": 10, "start": start.isoformat(), "end": end.isoformat(), "custom": True,
+                             "today": today.isoformat()}
     assert data["totals"]["days"] == 10
     assert all(start.isoformat() <= p["date"] <= end.isoformat() for p in data["series"])
     one = today.isoformat()

@@ -38,7 +38,7 @@
       </fieldset>
       <form class="ins-custom" id="ins-custom" hidden>
         <label>From <input type="date" id="custom-start" required></label>
-        <label>To <input type="date" id="custom-end" required></label>
+        <label><span>To <span class="ins-custom__today" id="custom-end-today" hidden>(today)</span></span> <input type="date" id="custom-end" required></label>
         <button class="btn btn--small" type="submit">Show</button>
       </form>
     </div>
@@ -88,7 +88,7 @@
 
       <section class="card ins-card" aria-labelledby="tags-heading">
         <h2 id="tags-heading">What you did</h2>
-        <p class="ins-sub">Did your mood go up or down on days with each tag? Bars to the right mean a better mood than on days without it; bars to the left, worse.</p>
+        <p class="ins-sub">How you usually felt on days with each tag, compared with days without it.</p>
         <div id="tags-body"></div>
       </section>
 
