@@ -86,7 +86,8 @@ areaForm.addEventListener("submit", async (event) => {
       b.className = "settings-place";
       b.textContent = place.name;
       b.addEventListener("click", () =>
-        setArea({ latitude: place.latitude, longitude: place.longitude, place_name: place.name },
+        setArea({ latitude: place.latitude, longitude: place.longitude, place_name: place.name,
+          region: place.region, country_code: place.country_code, country_name: place.country_name },
           `Area set to ${place.name}.`).catch(fail));
       li.append(b);
       areaResults.append(li);

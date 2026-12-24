@@ -48,6 +48,7 @@ STARTER_TAGS = (
     ("work stress", "other"),
 )
 TOKEN_KINDS = ("web", "bearer")   # web = cookie session, bearer = phone app token
+EVENT_SCOPES = ("local", "country", "global")  # CommunityEvent.scope; "local" means a region (state, province)
 
 
 def utcnow() -> datetime:
@@ -77,6 +78,13 @@ class User(db.Model):
     latitude: Mapped[float | None] = mapped_column(Float)
     longitude: Mapped[float | None] = mapped_column(Float)
     place_name: Mapped[str | None] = mapped_column(String(120))
+    # Community areas, from the place search: region is the state or province (Open-Meteo "admin1"),
+    # country_code is ISO 3166-1 alpha-2 upper-case. Unknown (None) when the area came from the device.
+    region: Mapped[str | None] = mapped_column(String(120), index=True)
+    country_code: Mapped[str | None] = mapped_column(String(2), index=True)
+    country_name: Mapped[str | None] = mapped_column(String(120))
+    # Simulated user from scripts/seed_bots.py (never in production). Bots can't sign in: no real email.
+    is_bot: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
     # Notes are sent to the Claude API only when this is True.
     ai_summary_opt_in: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
@@ -93,7 +101,8 @@ class User(db.Model):
             "created_at": self.created_at.isoformat() + "Z",
             "timezone": self.timezone,
             "location": (
-                {"latitude": self.latitude, "longitude": self.longitude, "place_name": self.place_name}
+                {"latitude": self.latitude, "longitude": self.longitude, "place_name": self.place_name,
+                 "region": self.region, "country_code": self.country_code, "country_name": self.country_name}
                 if self.latitude is not None else None
             ),
             "ai_summary_opt_in": self.ai_summary_opt_in,
@@ -161,6 +170,9 @@ class MoodEntry(db.Model):
     slot: Mapped[str] = mapped_column(String(10), nullable=False)     # see SLOTS
     mood: Mapped[int] = mapped_column(SmallInteger, nullable=False)   # 1-5, see MOODS
     note: Mapped[str] = mapped_column(Text, default="", nullable=False)  # up to NOTE_MAX characters
+    # Shared with other users (community trends, the "What's buzzing" map), anonymously and only at the
+    # user's rough area. Private unless the user picks public for this check-in.
+    is_public: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
 
@@ -175,6 +187,7 @@ class MoodEntry(db.Model):
             "mood": self.mood,
             "note": self.note,
             "tags": sorted(t.name for t in self.tags),
+            "is_public": self.is_public,
             "created_at": self.created_at.isoformat() + "Z",
             "updated_at": self.updated_at.isoformat() + "Z",
         }
@@ -248,6 +261,25 @@ class AiSummary(db.Model):
             "model": self.model,
             "created_at": self.created_at.isoformat() + "Z",
         }
+
+
+class CommunityEvent(db.Model):
+    """Something that happened to many people at once (an election, a storm, a holiday), shown as a marker
+    on community mood trends. scope "local" names a region and country, "country" a country, "global" neither."""
+    __tablename__ = "community_event"
+    __table_args__ = (CheckConstraint("scope IN ('local', 'country', 'global')", name="scope"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    scope: Mapped[str] = mapped_column(String(10), nullable=False)
+    region: Mapped[str | None] = mapped_column(String(120))
+    country_code: Mapped[str | None] = mapped_column(String(2))
+    date: Mapped[Day] = mapped_column(Date, index=True, nullable=False)
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+
+    def to_dict(self) -> dict:
+        return {"id": self.id, "scope": self.scope, "region": self.region, "country_code": self.country_code,
+                "date": self.date.isoformat(), "title": self.title, "description": self.description}
 
 
 def seed_starter_tags(user: User) -> None:

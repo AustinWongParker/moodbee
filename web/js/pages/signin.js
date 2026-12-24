@@ -14,14 +14,14 @@ const status = document.getElementById("status");
 // (tabs or newlines inside "//", backslashes, "/\t/evil.example") can't lead to another site.
 function nextUrl() {
   const next = new URLSearchParams(location.search).get("next") || "";
-  if (!next.startsWith("/")) return "/today";
+  if (!next.startsWith("/")) return "/dashboard";
   try {
     const url = new URL(next, location.origin);
     if (url.origin === location.origin) return url.pathname + url.search + url.hash;
   } catch {
     /* not a URL */
   }
-  return "/today";
+  return "/dashboard";
 }
 
 function setBusy(form, busy) {

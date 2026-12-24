@@ -1,10 +1,12 @@
 """The signed-in user's own account.
 
 GET    /api/me          profile
-PATCH  /api/me          {timezone?, ai_summary_opt_in?, location?: {latitude, longitude, place_name} | null}
+PATCH  /api/me          {timezone?, ai_summary_opt_in?, location?: {latitude, longitude, place_name,
+                        region?, country_code?, country_name?} | null}
 DELETE /api/me          {confirm: true}  deletes the account and all of its data
 GET    /api/me/export   everything we hold about the user, as JSON (sign-ins listed without their tokens)
 """
+import re
 from zoneinfo import available_timezones
 
 from flask import Blueprint, jsonify, request
@@ -62,6 +64,7 @@ def update_me():
         old_place = (user.latitude, user.longitude)
         if loc is None:
             user.latitude = user.longitude = user.place_name = None
+            user.region = user.country_code = user.country_name = None
         else:
             if not isinstance(loc, dict):
                 return jsonify(error="location must be an object or null."), 400
@@ -72,8 +75,17 @@ def update_me():
                 return jsonify(error="latitude and longitude must be numbers in range."), 400
             if place is not None and (not isinstance(place, str) or len(place) > 120):
                 return jsonify(error="place_name must be text up to 120 characters."), 400
+            region, code, country = loc.get("region"), loc.get("country_code"), loc.get("country_name")
+            for value in (region, country):
+                if value is not None and (not isinstance(value, str) or len(value) > 120):
+                    return jsonify(error="region and country_name must be text up to 120 characters."), 400
+            if code is not None and (not isinstance(code, str) or not re.fullmatch(r"[A-Za-z]{2}", code)):
+                return jsonify(error="country_code must be two letters."), 400
             user.latitude, user.longitude = lat, lon
             user.place_name = place.strip() if place else None
+            user.region = region.strip() or None if region else None
+            user.country_code = code.upper() if code else None
+            user.country_name = country.strip() or None if country else None
         if (user.latitude, user.longitude) != old_place:
             # Cached weather belongs to the old area; any client (web or phone app) gets fresh weather.
             db.session.execute(db.delete(DailyWeather).where(DailyWeather.user_id == user.id))

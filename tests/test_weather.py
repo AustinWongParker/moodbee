@@ -22,7 +22,7 @@ class FakeFetcher:
             raise ConnectionError("no network")
         if "geocoding" in url:
             return {"results": [{"name": "Leeds", "admin1": "England", "country": "United Kingdom",
-                                 "latitude": 53.79648, "longitude": -1.54785, "timezone": "Europe/London"}]}
+                                 "country_code": "gb", "latitude": 53.79648, "longitude": -1.54785, "timezone": "Europe/London"}]}
         start = date.fromisoformat(params["start_date"])
         end = date.fromisoformat(params["end_date"])
         days = [(start + timedelta(days=i)) for i in range((end - start).days + 1)]
@@ -167,7 +167,8 @@ def test_place_search_rounds_and_needs_sign_in(app, client):
     assert r.status_code == 200
     place = r.get_json()["places"][0]
     assert place == {"name": "Leeds, England, United Kingdom", "latitude": 53.8, "longitude": -1.55,
-                     "timezone": "Europe/London"}
+                     "timezone": "Europe/London", "region": "England", "country_code": "GB",
+                     "country_name": "United Kingdom"}
     assert client.get("/api/insights/places?q=x").status_code == 400
 
 

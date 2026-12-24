@@ -15,7 +15,7 @@ def test_manifest_served_with_right_type(client):
     assert r.status_code == 200
     assert r.mimetype == "application/manifest+json"
     data = json.loads(r.get_data(as_text=True))
-    assert data["start_url"] == "/today" and data["display"] == "standalone"
+    assert data["start_url"] == "/dashboard" and data["display"] == "standalone"
     assert data["theme_color"] == "#f4c430" and data["background_color"] == "#fffaee"
     sizes = {(i["sizes"], i.get("purpose", "any")) for i in data["icons"]}
     assert {("192x192", "any"), ("512x512", "any"), ("512x512", "maskable")} <= sizes
