@@ -284,7 +284,7 @@ const privateLine = () => (state.aiNotes
 // Private / public: a two-option radio group, so arrow keys switch between them.
 function renderSharing(slot, draft) {
   const hintId = `share-${slot.key}-hint`;
-  const option = (value, title) => {
+  const option = (value, title, emoji = "") => {
     const id = `share-${slot.key}-${value ? "public" : "private"}`;
     return h("label", { class: "share-option", for: id },
       h("input", {
@@ -292,7 +292,8 @@ function renderSharing(slot, draft) {
         value: value ? "public" : "private", checked: draft.isPublic === value,
         onchange: () => { draft.isPublic = value; draft.shareChosen = true; },
       }),
-      h("span", { class: "share-option__title", text: title }),
+      h("span", { class: "share-option__title" },
+        ...(emoji ? [h("span", { "aria-hidden": "true", text: `${emoji} ` })] : []), title),
     );
   };
   const hint = state.hasArea
@@ -307,7 +308,7 @@ function renderSharing(slot, draft) {
   return h("fieldset", { class: "share", "aria-describedby": hintId },
     h("legend", { class: "share__legend", text: "Who sees this?" }),
     h("div", { class: "share__options" },
-      option(false, "Private, just me"),
+      option(false, "Private, just me", "\u{1F512}"),
       option(true, "Share with the busy bees"),
     ),
     hint,
