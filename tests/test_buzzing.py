@@ -1,0 +1,179 @@
+"""What's buzzing map API: only public check-ins, coarse places, no personal data, area filters, a cap."""
+import itertools
+from datetime import timedelta
+
+from conftest import sign_in
+
+from app.api import buzzing
+from app.models import MoodEntry, User, db, utcnow
+
+AUSTIN = dict(latitude=30.27, longitude=-97.74, place_name="Austin, Texas, United States", region="Texas",
+              country_code="US", country_name="United States")
+DALLAS = dict(latitude=32.78, longitude=-96.80, place_name="Dallas, Texas, United States", region="Texas",
+              country_code="US", country_name="United States")
+DENVER = dict(latitude=39.74, longitude=-104.99, place_name="Denver, Colorado, United States", region="Colorado",
+              country_code="US", country_name="United States")
+LONDON = dict(latitude=51.51, longitude=-0.13, place_name="London, England, United Kingdom", region="England",
+              country_code="GB", country_name="United Kingdom")
+
+
+_days = itertools.count(1)
+
+
+def add_user(email, area=None, bot=False, tz="UTC"):
+    user = User(email=email, timezone=tz, is_bot=bot, **(area or {}))
+    db.session.add(user)
+    db.session.flush()
+    return user
+
+
+def add_entry(user, mood=4, note="Lovely day", public=True, hours_ago=1):
+    """A check-in saved hours_ago. Its date is a later day (a new one each time, so the user's slots never
+    clash), so its slot's usual time is after the save time and the save time is what counts."""
+    moment = utcnow() - timedelta(hours=hours_ago)
+    day, slot = moment.date() + timedelta(days=next(_days)), "night"
+    entry = MoodEntry(user_id=user.id, date=day, slot=slot, mood=mood, note=note, is_public=public,
+                      created_at=moment, updated_at=moment)
+    db.session.add(entry)
+    db.session.flush()
+    return entry
+
+
+def set_viewer(app, email, area):
+    with app.app_context():
+        user = db.session.execute(db.select(User).where(User.email == email)).scalar_one()
+        for k, v in area.items():
+            setattr(user, k, v)
+        db.session.commit()
+
+
+def get(client, **params):
+    query = "&".join(f"{k}={v}" for k, v in params.items())
+    return client.get(f"/api/buzzing?{query}")
+
+
+def test_needs_sign_in(client):
+    assert client.get("/api/buzzing").status_code == 401
+
+
+def test_only_public_check_ins(app, client):
+    sign_in(client)
+    with app.app_context():
+        a = add_user("a@example.com", AUSTIN)
+        add_entry(a, note="shared")
+        add_entry(add_user("b@example.com", AUSTIN), note="secret", public=False)
+        add_entry(add_user("c@example.com"), note="no area")  # public but no area: can't be placed
+        db.session.commit()
+    r = get(client, scope="global")
+    assert r.status_code == 200, r.get_json()
+    notes = [p["note"] for p in r.get_json()["points"]]
+    assert notes == ["shared"]
+
+
+def test_no_personal_data_and_coarse_location(app, client):
+    sign_in(client)
+    with app.app_context():
+        user = add_user("private.person@example.com", dict(AUSTIN, latitude=30.2849, longitude=-97.7341))
+        for h in (1, 2, 3):
+            add_entry(user, hours_ago=h)
+        db.session.commit()
+    data = get(client, scope="global").get_json()
+    text = str(data)
+    assert "private.person" not in text and "example.com" not in text
+    for p in data["points"]:
+        assert set(p) == {"lat", "lon", "mood", "face", "slot", "note", "minutes_ago", "place", "region",
+                          "country_code", "simulated"}
+        assert p["place"] == "Austin, Texas"
+        # Within the jitter of the 0.1° grid point, never the real spot.
+        assert abs(p["lat"] - 30.3) <= buzzing.JITTER + 1e-9
+        assert abs(p["lon"] - -97.7) <= buzzing.JITTER + 1e-9
+        assert (p["lat"], p["lon"]) != (30.2849, -97.7341)
+        assert p["minutes_ago"] % 5 == 0
+
+
+def test_jitter_is_stable_and_spreads_points(app):
+    first = buzzing.coarse_point(7, 30.27, -97.74, "k")
+    assert first == buzzing.coarse_point(7, 30.27, -97.74, "k")
+    spots = {buzzing.coarse_point(i, 30.27, -97.74, "k") for i in range(50)}
+    assert len(spots) > 40
+    # A different secret gives different spots, so the jitter can't be undone from the public code.
+    assert buzzing.coarse_point(7, 30.27, -97.74, "other") != first
+
+
+def test_area_filters(app, client):
+    sign_in(client)
+    set_viewer(app, "bee@example.com", AUSTIN)
+    with app.app_context():
+        for email, area in (("dal@example.com", DALLAS), ("den@example.com", DENVER), ("lon@example.com", LONDON)):
+            add_entry(add_user(email, area), note=area["region"])
+        db.session.commit()
+    notes = lambda scope: sorted(p["note"] for p in get(client, scope=scope).get_json()["points"])  # noqa: E731
+    assert notes("local") == ["Texas"]
+    assert notes("country") == ["Colorado", "Texas"]
+    assert notes("global") == ["Colorado", "England", "Texas"]
+    viewer = get(client, scope="local").get_json()["viewer"]
+    assert viewer["region"] == "Texas" and viewer["country_code"] == "US"
+
+
+def test_local_and_country_need_an_area(client):
+    sign_in(client)
+    assert get(client, scope="local").status_code == 400
+    assert get(client, scope="country").status_code == 400
+    r = get(client, scope="global")
+    assert r.status_code == 200 and r.get_json()["viewer"] is None
+
+
+def test_bad_parameters(client):
+    sign_in(client)
+    assert get(client, scope="moon").status_code == 400
+    assert get(client, hours="5").status_code == 400
+    assert get(client, hours="abc").status_code == 400
+
+
+def test_time_window(app, client):
+    sign_in(client)
+    with app.app_context():
+        user = add_user("t@example.com", LONDON)
+        add_entry(user, note="today", hours_ago=2)
+        add_entry(user, note="three days ago", hours_ago=72)
+        add_entry(user, note="last month", hours_ago=24 * 30)
+        db.session.commit()
+    day = sorted(p["note"] for p in get(client, hours=24).get_json()["points"])
+    week = sorted(p["note"] for p in get(client, hours=168).get_json()["points"])
+    assert day == ["today"]
+    assert week == ["three days ago", "today"]
+
+
+def test_future_slots_wait_for_their_time():
+    """A night check-in saved at 7pm counts as 7pm; one filled in for yesterday morning counts as 9am then."""
+    user = User(email="x@example.com", timezone="UTC")
+    now = utcnow().replace(hour=19, minute=0, second=0, microsecond=0)
+    tonight = MoodEntry(date=now.date(), slot="night", created_at=now)
+    assert buzzing.estimated_time(tonight, user) == now
+    yesterday = MoodEntry(date=now.date() - timedelta(days=1), slot="morning", created_at=now)
+    assert buzzing.estimated_time(yesterday, user) == now.replace(hour=9) - timedelta(days=1)
+
+
+def test_cap_and_simulated_count(app, client, monkeypatch):
+    monkeypatch.setattr(buzzing, "MAX_POINTS", 5)
+    sign_in(client)
+    with app.app_context():
+        for i in range(8):
+            add_entry(add_user(f"bot{i}@bots.moodbee.invalid", AUSTIN, bot=True), hours_ago=1 + i)
+        add_entry(add_user("real@example.com", AUSTIN), note="most recent", hours_ago=0.5)
+        db.session.commit()
+    data = get(client).get_json()
+    assert len(data["points"]) == 5
+    assert data["total"] == 9 and data["capped"] is True and data["limit"] == 5
+    assert data["points"][0]["note"] == "most recent"  # newest first
+    assert data["points"][0]["simulated"] is False
+    assert data["simulated"] == 4
+
+
+def test_long_notes_are_shortened(app, client):
+    sign_in(client)
+    with app.app_context():
+        add_entry(add_user("long@example.com", LONDON), note="x" * 2000)
+        db.session.commit()
+    note = get(client).get_json()["points"][0]["note"]
+    assert len(note) == buzzing.NOTE_PREVIEW and note.endswith("…")

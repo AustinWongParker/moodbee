@@ -1,0 +1,106 @@
+/* What's buzzing: the map page. Leaflet's own styles come first (js/vendor/leaflet/leaflet.css). */
+
+.buzz-page { max-width: 80rem; }
+.buzz-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .75rem 1.5rem; margin-bottom: 1rem; }
+.buzz-head .page__intro { max-width: 38rem; margin-bottom: 0; }
+.buzz-controls { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+.buzz-switch { display: inline-flex; border: 2px solid var(--charcoal-900); border-radius: 999px; padding: 2px; margin: 0; background: var(--surface); }
+.buzz-switch label { position: relative; cursor: pointer; }
+.buzz-switch input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.buzz-switch span { display: block; padding: .4rem .9rem; border-radius: 999px; font-weight: 700; font-size: .9rem; min-height: 2.1rem; }
+.buzz-switch input:checked + span { background: var(--charcoal-900); color: var(--honey-500); }
+.buzz-switch input:focus-visible + span { box-shadow: var(--focus); }
+.buzz-switch label.is-disabled { cursor: not-allowed; }
+.buzz-switch label.is-disabled span { color: var(--muted); opacity: .55; text-decoration: line-through; }
+.buzz-switch--small span { padding: .4rem .75rem; }
+
+/* Map: the sea is honeycomb on cream, the land honey, the viewer's region picked out in deeper honey. */
+.buzz-map-card { position: relative; border: 2px solid var(--charcoal-900); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+.buzz-map { height: min(68vh, 40rem); min-height: 20rem; background: #fbf3dc url("/img/honeycomb.svg"); font: inherit; }
+.buzz-map:focus-visible { box-shadow: inset 0 0 0 3px var(--charcoal-900); border-radius: 0; }
+.buzz-loading {
+  position: absolute; top: .75rem; left: 50%; transform: translateX(-50%); z-index: 1000; margin: 0;
+  padding: .3rem .9rem; border-radius: 999px; background: var(--charcoal-900); color: var(--honey-500);
+  font-weight: 700; font-size: .85rem; pointer-events: none;
+}
+.buzz-loading[hidden] { display: none; }
+
+.buzz-map .leaflet-control-zoom { border: 2px solid var(--charcoal-900); border-radius: var(--radius-sm); box-shadow: none; }
+.buzz-map .leaflet-control-zoom a { width: 2.25rem; height: 2.25rem; line-height: 2.2rem; color: var(--charcoal-900); background: var(--surface); }
+.buzz-map .leaflet-control-zoom a:hover { background: var(--honey-200); }
+.buzz-map .leaflet-control-zoom a:focus-visible { box-shadow: var(--focus); position: relative; z-index: 1; }
+
+/* One check-in: Adrian's face on a white disc. */
+.buzz-pin { border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 2px var(--charcoal-900), 0 2px 6px rgb(29 28 26 / 25%); }
+.buzz-pin img { width: 30px; height: 30px; margin: 2px; display: block; }
+.buzz-pin--sim { box-shadow: 0 0 0 2px var(--charcoal-600), 0 2px 6px rgb(29 28 26 / 20%); }
+.buzz-pin:focus-visible, .buzz-cell:focus-visible { outline: 3px solid var(--charcoal-900); outline-offset: 3px; }
+
+/* Several check-ins together: a honeycomb cell with the count, tinted by their average mood. */
+.buzz-cell {
+  display: grid; place-items: center;
+  clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%);
+  background: var(--charcoal-900); color: var(--charcoal-900); font-weight: 800; font-size: .85rem;
+}
+.buzz-cell span {
+  display: grid; place-items: center; width: calc(100% - 5px); height: calc(100% - 5px);
+  clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%);
+  background: var(--honey-500);
+}
+.buzz-cell--m5 span, .buzz-cell--m4 span { background: var(--honey-500); }
+.buzz-cell--m3 span { background: var(--honey-200); }
+.buzz-cell--m2 span, .buzz-cell--m1 span { background: #c9d6e8; }
+.buzz-cell:hover span { filter: brightness(1.05); }
+.buzz-cell:focus-visible { outline: none; }  /* clip-path would cut an outline off: invert the colours */
+.buzz-cell:focus-visible span { background: var(--charcoal-900); color: var(--honey-500); }
+
+/* Popups */
+.buzz-popup .leaflet-popup-content-wrapper { border-radius: var(--radius); border: 2px solid var(--charcoal-900); box-shadow: var(--shadow); }
+.buzz-popup .leaflet-popup-content { margin: .75rem 1rem; font: inherit; font-size: .95rem; line-height: 1.4; }
+.buzz-popup .leaflet-popup-scrolled { margin-top: 2.1rem; border-top: 1px solid var(--line); }  /* clear of the close button */
+.buzz-popup .leaflet-popup-tip { border: 2px solid var(--charcoal-900); }
+.buzz-popup a.leaflet-popup-close-button { width: 2rem; height: 2rem; font-size: 1.3rem; line-height: 2rem; color: var(--charcoal-900); }
+.buzz-pop { display: flex; gap: .7rem; align-items: flex-start; }
+.buzz-pop .buzz-face { flex: none; }
+.buzz-pop__text { min-width: 0; padding-right: 1rem; }
+.buzz-pop p { margin: 0; }
+.buzz-pop__mood { font-weight: 750; }
+.buzz-pop__note { margin: .15rem 0 .25rem !important; overflow-wrap: anywhere; }
+.buzz-pop__note--empty { color: var(--muted); font-style: italic; }
+.buzz-pop__meta, .buzz-pop__place { color: var(--muted); font-size: .85rem; }
+.buzz-pop__sim {
+  margin-left: .4rem; padding: 0 .4rem; border-radius: 999px; background: var(--charcoal-900); color: var(--honey-400);
+  font-size: .7rem; font-weight: 700; vertical-align: .1em;
+}
+.buzz-list__head { margin: 0 0 .5rem; font-weight: 750; padding-right: 1.2rem; }
+.buzz-list__items { list-style: none; margin: 0; padding: 0; }
+.buzz-list__items li + li { margin-top: .6rem; padding-top: .6rem; border-top: 1px solid var(--line); }
+.buzz-list__items .buzz-pop__text { padding-right: 0; }
+.buzz-list__more { margin: .5rem 0 0; color: var(--muted); font-size: .85rem; }
+
+/* Below the map */
+.buzz-foot { margin-top: .75rem; }
+.buzz-summary { font-weight: 700; margin-bottom: .25rem; }
+.buzz-sim { font-size: .9rem; color: var(--muted); margin-bottom: .5rem; }
+.buzz-key { display: flex; flex-wrap: wrap; gap: .4rem 1rem; font-size: .85rem; color: var(--muted); margin-bottom: .5rem; }
+.buzz-key span { display: inline-flex; align-items: center; gap: .3rem; }
+.buzz-key img { width: 20px; height: 20px; }
+.buzz-key__cell {
+  display: inline-grid; place-items: center; width: 22px; height: 20px; font-size: .7rem; color: var(--charcoal-900);
+  background: var(--honey-500); clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%);
+}
+.buzz-credit { font-size: .8rem; color: var(--muted); }
+.buzz-noarea { margin-bottom: 1rem; }
+
+@media (max-width: 47.99rem) {
+  .buzz-head { align-items: stretch; }
+  .buzz-controls { width: 100%; }
+  .buzz-switch { flex: 1 1 auto; }
+  .buzz-switch label { flex: 1 1 0; text-align: center; }
+  .buzz-map { height: 62vh; height: 62dvh; }
+}
+@media (pointer: coarse), (max-width: 47.99rem) {
+  .buzz-switch span { min-height: 2.75rem; display: flex; align-items: center; justify-content: center; }
+  .buzz-map .leaflet-control-zoom a { width: 2.75rem; height: 2.75rem; line-height: 2.7rem; }
+}
