@@ -173,3 +173,31 @@
 /* An average next to its face (js/mood-scale.js): the face a little bigger than the number beside it */
 .avg { white-space: nowrap; }
 .avg-face { display: inline-block; width: 1.4em; height: 1.4em; vertical-align: -.38em; margin-right: .2em; }
+
+/* "How scoring works": a small button above the range picker that opens a short key to the numbers */
+.ins-controls { display: flex; flex-direction: column; align-items: flex-end; gap: .4rem; }
+.ins-scoring { width: 100%; display: flex; flex-direction: column; align-items: flex-end; }
+.ins-scoring__button {
+  cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .75rem;
+  min-height: 2rem; border: 1px solid var(--honey-400); border-radius: 999px; background: var(--honey-100);
+  font-size: .85rem; font-weight: 700;
+}
+.ins-scoring__button::-webkit-details-marker { display: none; }
+.ins-scoring__button::before { content: "?"; display: inline-grid; place-items: center; width: 1.2rem; height: 1.2rem;
+  border-radius: 50%; background: var(--charcoal-900); color: var(--honey-500); font-size: .75rem; }
+.ins-scoring__button:focus-visible { box-shadow: var(--focus); outline: none; }
+.ins-scoring[open] .ins-scoring__button { background: var(--charcoal-900); color: var(--honey-500); border-color: var(--charcoal-900); }
+.ins-scoring__panel {
+  margin-top: .4rem; max-width: 26rem; padding: .8rem 1rem; background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius-sm); font-size: .88rem; line-height: 1.45; text-align: left;
+}
+.ins-scoring__panel p { margin: 0 0 .5rem; }
+.ins-scoring__panel p:last-child { margin-bottom: 0; }
+.ins-scoring__scale, .ins-scoring__bands { list-style: none; margin: 0 0 .6rem; padding: 0; display: flex; flex-wrap: wrap; gap: .3rem .8rem; }
+.ins-scoring__bands { flex-direction: column; }
+.ins-scoring__panel li { display: flex; align-items: center; gap: .35rem; }
+.ins-scoring__panel img { display: block; flex: none; }
+@media (max-width: 47.99rem) {
+  .ins-controls, .ins-scoring { align-items: flex-start; }
+  .ins-scoring__button { min-height: 2.75rem; }
+}
