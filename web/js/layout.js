@@ -102,7 +102,7 @@ function renderFooter() {
       <a href="/privacy">Privacy</a>
       <a href="/privacy#health-data">Consumer health data</a>
       <a href="/terms">Terms</a>
-      <span>Bee artwork by Adrian Ortiz</span>
+      <span class="site-footer__credit">Bee artwork by Adrian Ortiz</span>
     </div>`;
 }
 
