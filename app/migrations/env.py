@@ -92,6 +92,14 @@ def run_migrations_online():
     connectable = get_engine()
 
     with connectable.connect() as connection:
+        if connection.dialect.name == "sqlite":
+            # SQLite changes a table by building a new one and dropping the old. With foreign keys on (the app
+            # turns them on for every connection), dropping `user` would delete every row that points at it,
+            # through ON DELETE CASCADE: all check-ins, tags and weather. So migrations run with them off.
+            # The PRAGMA only works outside a transaction, hence the commit first.
+            connection.commit()
+            connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+            connection.commit()
         context.configure(
             connection=connection,
             target_metadata=get_metadata(),
