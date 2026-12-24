@@ -136,7 +136,15 @@
 @media (min-width: 48rem) { .dash-mw { grid-template-columns: 1fr 1fr; } }
 .dash-mw__label { margin: 0 0 .35rem; font-size: .8rem; color: var(--muted); font-weight: 600; }
 .dash-mw__list { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
-.dash-mw__row { display: grid; grid-template-columns: 8.5rem 1fr 6.6rem 3.6rem; gap: .5rem; align-items: center; font-size: .88rem; }
+/* name and mood on one line, the bar and day count under them, so the big icons leave the bar room */
+.dash-mw__row {
+  display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name value" "track days";
+  gap: .3rem .75rem; align-items: center; font-size: .88rem;
+}
+.dash-mw__name { grid-area: name; }
+.dash-mw__value { grid-area: value; }
+.dash-mw__track { grid-area: track; }
+.dash-mw__days { grid-area: days; }
 .dash-mw__name { display: flex; align-items: center; gap: .35rem; font-weight: 650; line-height: 1.15; }
 .dash-mw__name svg { flex: none; }
 .dash-mw__words { display: flex; flex-direction: column; }
@@ -150,12 +158,8 @@
 .dash-mw__bar--cool { background: linear-gradient(90deg, #c7ecf5, #3aa0c9); }
 .dash-mw__bar--mild { background: linear-gradient(90deg, #fff0b3, #f2b632); }
 .dash-mw__bar--warm { background: linear-gradient(90deg, #ffd2a8, #e5562b); }
-.dash-mw__value { display: inline-flex; align-items: center; gap: .3rem; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dash-mw__value { display: inline-flex; align-items: center; gap: .4rem; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .dash-mw__days { color: var(--muted); font-size: .78rem; text-align: right; white-space: nowrap; }
-@media (max-width: 30rem) {
-  .dash-mw__row { grid-template-columns: 6.5rem 1fr 6.6rem; }
-  .dash-mw__days { grid-column: 1 / -1; text-align: left; margin-top: -.3rem; }
-}
 .dash-strip__caption { color: var(--muted); font-size: .8rem; margin: .2rem 0 0; }
 
 /* Weather today */
@@ -167,10 +171,10 @@
 
 /* History Fun Fact */
 .dash-facts { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .7rem; }
-.dash-fact { display: grid; grid-template-columns: minmax(3.6rem, auto) 1fr; gap: .6rem; align-items: baseline; }
+.dash-fact { display: grid; grid-template-columns: minmax(6.4rem, auto) 1fr; gap: .8rem; align-items: center; }
 .dash-fact__year {
-  justify-self: start; padding: .1rem .45rem; border-radius: 999px; background: var(--honey-100);
-  border: 1px solid var(--honey-200); font-weight: 750; font-size: .82rem; font-variant-numeric: tabular-nums;
+  justify-self: start; padding: .2rem .9rem; border-radius: 999px; background: var(--honey-100);
+  border: 2px solid var(--honey-200); font-weight: 750; font-size: 1.64rem; font-variant-numeric: tabular-nums;
 }
 .dash-fact__text { line-height: 1.45; overflow-wrap: anywhere; }
 @media (max-width: 30rem) { .dash-fact { grid-template-columns: 1fr; gap: .2rem; } }

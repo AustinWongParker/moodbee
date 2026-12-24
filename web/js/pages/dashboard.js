@@ -363,7 +363,7 @@ const WEATHER_GROUPS = [
 function moodBar(icon, label, avg, days, note, tone) {
   const row = el("li", "dash-mw__row");
   const name = el("span", "dash-mw__name");
-  if (icon) name.append(weatherIconSvg(icon, 22));
+  if (icon) name.append(weatherIconSvg(icon, 44));
   const words = el("span", "dash-mw__words", label);
   if (note) words.append(el("small", "", note));
   name.append(words);
@@ -373,7 +373,7 @@ function moodBar(icon, label, avg, days, note, tone) {
     bar.style.width = `${Math.max((avg - 1) / 4, 0.02) * 100}%`;  // 1 (mad) at the left edge, 5 (great) at the right
     track.append(bar);
     const value = el("span", "dash-mw__value");
-    value.append(face(avg, 18), `${fmt1(avg)} ${moodWord(avg)}`);
+    value.append(face(avg, 36), `${fmt1(avg)} ${moodWord(avg)}`);
     row.append(name, track, value, el("span", "dash-mw__days", plural(days, "day")));
   } else {
     row.append(name, track, el("span", "dash-mw__value dash-muted", "–"),

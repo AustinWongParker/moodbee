@@ -121,6 +121,8 @@ html { scroll-padding-top: 5rem; }
 .app-nav__short { display: none; }
 @media (max-width: 30rem) {
   .app-nav a { font-size: .66rem; letter-spacing: -.01em; }
+}
+@media (max-width: 47.99rem) {
   /* the long label stays for screen readers; the short one is what fits */
   .app-nav a .app-nav__long {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
