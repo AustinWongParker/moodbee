@@ -6,3 +6,12 @@
 .about-credit ul.faces { list-style: none; padding: 0; margin-top: .5rem; }
 .about-credit ul.faces li + li { margin-top: 0; }
 @media (min-width: 40rem) { .about-credit { grid-template-columns: 10rem 1fr; } .about-credit > img { width: 100%; } }
+
+/* Credits and data sources */
+.about-sources dl { margin: 1rem 0 0; display: grid; gap: .25rem 1.5rem; }
+.about-sources dt { font-weight: 800; margin-top: .6rem; }
+.about-sources dd { margin: 0; color: var(--charcoal-600); }
+@media (min-width: 48rem) {
+  .about-sources dl { grid-template-columns: 16rem 1fr; }
+  .about-sources dt { margin-top: 0; }
+}

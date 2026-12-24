@@ -35,8 +35,8 @@
         <li>Your check-ins and notes are private unless you choose to share a check-in with the busy bees.
           A shared check-in shows its face and note on the What's buzzing map and counts toward Community trends,
           with no name or email, placed only near your town (about 10 km), never your exact spot.</li>
-        <li>Notes are only sent outside moodbee, to Anthropic's Claude AI, if you switch on AI summaries in Settings.
-          You can switch it off again at any time.</li>
+        <li>Notes are only sent outside moodbee, to the AI service that writes your summary (Anthropic), if you
+          switch on AI summaries in Settings. You can switch it off again at any time.</li>
         <li>For weather we only keep an approximate location (about 1 km), never your exact position.</li>
         <li>You can export all your data, or delete your account and everything in it, from Settings.</li>
       </ul>
@@ -57,6 +57,45 @@
           <li><img class="face" src="/img/great5.png" alt="Great"></li>
         </ul>
       </div>
+    </section>
+
+    <section class="card about-sources" id="credits" aria-labelledby="credits-heading">
+      <h2 id="credits-heading">Credits and data sources</h2>
+      <p>moodbee is built on other people's generous work. Everything below is used under its own licence or is
+        in the public domain, and none of these people or organisations endorses moodbee.</p>
+      <dl>
+        <dt>Logo, bee and mood faces</dt>
+        <dd>Designed by Adrian Ortiz for moodbee, used with his permission.</dd>
+
+        <dt>Map</dt>
+        <dd><a href="https://leafletjs.com" rel="noopener">Leaflet</a>, &copy; Volodymyr Agafonkin and contributors,
+          under the <a href="https://github.com/Leaflet/Leaflet/blob/main/LICENSE" rel="noopener">BSD 2-Clause licence</a>.</dd>
+
+        <dt>Map outlines, cities, roads, lakes, rivers, parks and airports</dt>
+        <dd>Made with <a href="https://www.naturalearthdata.com" rel="noopener">Natural Earth</a>. Free vector
+          map data, in the public domain.</dd>
+
+        <dt>US counties and US towns</dt>
+        <dd><a href="https://www.census.gov" rel="noopener">US Census Bureau</a>: cartographic boundary files,
+          place gazetteer and city population estimates. Works of the US government, in the public domain.
+          moodbee is not endorsed or certified by the Census Bureau.</dd>
+
+        <dt>Weather</dt>
+        <dd><a href="https://open-meteo.com" rel="noopener">Weather data by Open-Meteo.com</a>, under
+          <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>. moodbee keeps only
+          a daily summary for your rough area.</dd>
+
+        <dt>Place search</dt>
+        <dd>Open-Meteo's geocoding, based on <a href="https://www.geonames.org" rel="noopener">GeoNames</a>
+          data, under <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>.</dd>
+
+        <dt>Software</dt>
+        <dd>moodbee runs on open-source software, including Python, Flask and SQLAlchemy.</dd>
+
+        <dt>Sample data</dt>
+        <dd>The pictures on the home page use made-up data. On test versions of moodbee, the busy bees on the
+          map and in Community trends are simulated, not real people.</dd>
+      </dl>
     </section>
   </main>
 

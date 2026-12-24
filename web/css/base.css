@@ -63,7 +63,7 @@ a:hover { color: var(--charcoal-900); }
 }
 
 .skip-link {
-  position: absolute; left: .5rem; top: -3rem; z-index: 100;
+  position: absolute; left: .5rem; top: -3rem; z-index: 1200;
   padding: .5rem 1rem; background: var(--charcoal-900); color: var(--honey-500);
   border-radius: var(--radius-sm); font-weight: 700; text-decoration: none;
 }
@@ -84,7 +84,11 @@ a:hover { color: var(--charcoal-900); }
 .site-header {
   background: #fffdf6 url("/img/honeycomb.svg");
   border-bottom: 4px solid var(--honey-500);
+  /* Stays at the top while the page scrolls. Above the map's layers (Leaflet uses z-index up to 1000). */
+  position: sticky; top: 0; z-index: 1100;
 }
+/* Jumping to something on the page (#slot-night...) stops below the pinned header, not under it. */
+html { scroll-padding-top: 5rem; }
 .site-header__inner {
   max-width: 76rem; /* wider than the page, so the logo, all seven labelled tabs and Log out fit in one row */
   margin: 0 auto;

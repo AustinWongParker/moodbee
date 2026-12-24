@@ -98,6 +98,7 @@ function renderFooter() {
     <div class="site-footer__inner">
       <span>moodbee</span>
       <a href="/about">About</a>
+      <a href="/about#credits">Credits and data sources</a>
       <span>Bee artwork by Adrian Ortiz</span>
     </div>`;
 }
