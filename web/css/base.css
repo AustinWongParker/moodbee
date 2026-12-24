@@ -107,10 +107,20 @@ a:hover { color: var(--charcoal-900); }
   background: var(--charcoal-900);
   border-top: 3px solid var(--honey-500);
 }
-.app-nav ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); height: var(--tabbar-h); }
+.app-nav ul { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: var(--tabbar-h); }
 .app-nav a {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem;
   height: 100%; color: #e9e4d8; text-decoration: none; font-size: .78rem; font-weight: 600;
+}
+.app-nav a span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-nav__short { display: none; }
+@media (max-width: 30rem) {
+  .app-nav a { font-size: .66rem; letter-spacing: -.01em; }
+  /* the long label stays for screen readers; the short one is what fits */
+  .app-nav a .app-nav__long {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  .app-nav a .app-nav__short { display: inline; }
 }
 .app-nav a svg { width: 1.4rem; height: 1.4rem; }
 .app-nav a[aria-current="page"] { color: var(--honey-500); }
@@ -130,6 +140,13 @@ body.has-tabbar { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bot
   .app-nav a[aria-current="page"] { background: var(--charcoal-900); color: var(--honey-500); }
   .app-nav a:focus-visible { box-shadow: var(--focus); border-radius: 999px; }
   body.has-tabbar { padding-bottom: 0; }
+}
+/* Medium screens: seven items don't fit beside the logo with labels, so show icons (label on hover) */
+@media (min-width: 48rem) and (max-width: 74.99rem) {
+  .app-nav a { padding: .5rem .6rem; }
+  .app-nav a span {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
 }
 
 /* Main content */

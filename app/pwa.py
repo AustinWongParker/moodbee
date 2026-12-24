@@ -17,6 +17,10 @@ from .config import WEB_DIR
 
 bp = Blueprint("pwa", __name__)
 SHELL_FOLDERS = ("css", "js", "img")
+# Not stored ahead on phones: the What's buzzing map outlines are large and only that page needs them
+# (it loads them from the network), and READMEs/licences aren't used by pages.
+SHELL_SKIP = ("img/map/",)
+SHELL_SKIP_NAMES = ("README.md", "LICENSE")
 OFFLINE_PAGE = "/offline"
 _cache: dict[str, str] = {}
 
@@ -26,7 +30,8 @@ def shell_files() -> list[str]:
     urls = []
     for folder in SHELL_FOLDERS:
         for path in sorted((WEB_DIR / folder).rglob("*")):
-            if path.is_file():
+            rel = path.relative_to(WEB_DIR).as_posix()
+            if path.is_file() and not rel.startswith(SHELL_SKIP) and path.name not in SHELL_SKIP_NAMES:
                 urls.append("/" + path.relative_to(WEB_DIR).as_posix())
     return urls
 

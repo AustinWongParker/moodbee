@@ -19,7 +19,7 @@ const NAV = [
     icon: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>' },
   { page: "insights", href: "/insights", label: "Insights",
     icon: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>' },
-  { page: "community", href: "/community", label: "Community",
+  { page: "community", href: "/community", label: "Community", short: "People",
     icon: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.5c3 0 6 2 6 5.5"/>' },
   { page: "buzzing", href: "/buzzing", label: "Buzzing",
     icon: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9S14.5 18.3 12 21M12 3C9.5 5.7 8.2 8.7 8.2 12s1.3 6.3 3.8 9"/>' },
@@ -78,7 +78,10 @@ function renderHeader(user, pending = false) {
       const li = document.createElement("li");
       const a = document.createElement("a");
       a.href = item.href;
-      a.innerHTML = `${icon(item.icon)}<span>${item.label}</span>`;
+      a.title = item.label;
+      a.innerHTML = item.short
+        ? `${icon(item.icon)}<span class="app-nav__long">${item.label}</span><span class="app-nav__short" aria-hidden="true">${item.short}</span>`
+        : `${icon(item.icon)}<span>${item.label}</span>`;
       if (item.page === currentPage) a.setAttribute("aria-current", "page");
       li.append(a);
       list.append(li);
