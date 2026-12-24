@@ -5,7 +5,8 @@
   display: grid; grid-template-columns: 1fr auto auto; gap: 1rem 1.5rem; align-items: center;
   background: var(--honey-100) url("/img/honeycomb.svg"); border: 2px solid var(--honey-200);
 }
-.dash-hello h1 { margin: 0; }
+/* inline-block: the heading is as wide as its words, so the bee (js/bee-flight.js) loops around them */
+.dash-hello h1 { margin: 0; display: inline-block; }
 .dash-hello__date { margin: .1rem 0 .4rem; color: var(--muted); font-weight: 600; }
 .dash-hello__status { margin: 0; }
 .dash-hello__cta { white-space: nowrap; }

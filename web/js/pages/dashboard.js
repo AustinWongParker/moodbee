@@ -3,6 +3,7 @@
 import { api } from "../api.js";
 import { session } from "../layout.js";
 import { isLateNight, slotAt } from "../slots.js";
+import { flyAround } from "../bee-flight.js";
 
 await session;
 
@@ -159,8 +160,17 @@ function tipLine(color, label, value) {
 // --- Greeting and today -------------------------------------------------------------------------
 
 function renderHello() {
-  const greeting = { morning: "Good morning", afternoon: "Good afternoon", night: "Good evening" }[currentSlot()];
-  $("hello-heading").textContent = greeting;
+  const greeting = { morning: "Good Morning", afternoon: "Good Afternoon", night: "Good Evening" }[currentSlot()];
+  // The words sit in their own span, so the bee's drawing (added once, beside it) survives a new greeting.
+  const heading = $("hello-heading");
+  let words = heading.querySelector(".dash-hello__words");
+  if (!words) {
+    words = document.createElement("span");
+    words.className = "dash-hello__words";
+    heading.replaceChildren(words);
+  }
+  words.textContent = greeting;
+  flyAround(heading);
   $("hello-date").textContent = dayLabel(data.today.date, { weekday: "long", day: "numeric", month: "long" });
 
   // After midnight (before 4am) the check-in happening now is last night's, which isn't one of today's three:
