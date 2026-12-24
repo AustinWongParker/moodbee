@@ -446,17 +446,34 @@ function renderTags() {
     ? `On days you ${name}` : `On days with \u201c${name}\u201d`);
   const up = all.length ? all.reduce((a, b) => (b.effect > a.effect ? b : a)) : null;
   const down = all.length ? all.reduce((a, b) => (b.effect < a.effect ? b : a)) : null;
+  // "On days you walked the dog, your mood was 0.4 higher than on days you didn't (3.8 vs 3.4)."
+  const sentence = (t) => `${onDays(t.name)}, your mood was ${Math.abs(t.effect).toFixed(1)} `
+    + `${t.effect > 0 ? "higher" : "lower"} than on days without it (${fmt1(t.mood_with)} vs ${fmt1(t.mood_without)} out of 5).`;
   const verdict = el("div", "ins-verdict");
-  if (up && up.effect >= 0.2) verdict.append(el("p", "", `${onDays(up.name)}: ${signed(up.effect)} on average.`));
-  if (down && down.effect <= -0.2) verdict.append(el("p", "", `${onDays(down.name)}: ${signed(down.effect)} on average.`));
+  if (up && up.effect >= 0.2) verdict.append(el("p", "", sentence(up)));
+  if (down && down.effect <= -0.2) verdict.append(el("p", "", sentence(down)));
   if (verdict.childElementCount) body.append(verdict);
+  // Axis above the bars: what left and right mean.
+  const axis = el("div", "tags__row tags__axis");
+  axis.setAttribute("aria-hidden", "true");
+  const axisTrack = el("div", "tags__axis-track");
+  const axisEnd = (cls, before, after) => {
+    const span = el("span", cls, before);
+    span.append(el("span", "tags__axis-mood", " mood"), after);
+    return span;
+  };
+  axisTrack.append(axisEnd("tags__axis-down", "\u2190 Worse", ""), axisEnd("tags__axis-up", "Better", " \u2192"));
+  axis.append(el("div", "tags__axis-label", "Tag"), axisTrack, el("div", "tags__axis-value", "Change"));
+  body.append(axis);
   for (const group of data.tags) {
     const section = el("div", "tags__group");
     section.append(el("h3", "", group.label));
     for (const t of group.tags) {
       const row = el("div", `tags__row${t.enough ? "" : " tags__row--few"}`);
       const label = el("div", "tags__label");
-      label.append(el("span", "", t.name), el("small", "", `${plural(t.days_with, "day")} with · ${t.days_without} without`));
+      label.append(el("span", "", t.name), el("small", "", t.enough && t.mood_with != null && t.mood_without != null
+        ? `${fmt1(t.mood_with)} with it (${plural(t.days_with, "day")}) · ${fmt1(t.mood_without)} without (${t.days_without})`
+        : `${plural(t.days_with, "day")} with · ${t.days_without} without`));
       const track = el("div", "tags__track");
       const zero = el("span", "tags__zero");
       track.append(zero);
@@ -466,7 +483,11 @@ function renderTags() {
         bar.style.width = `${(Math.abs(t.effect) / maxAbs) * 50}%`;
         bar.title = `With: ${fmt1(t.mood_with)} · without: ${fmt1(t.mood_without)}`;
         track.append(bar);
-        value = el("strong", "tags__value", signed(t.effect));
+        const same = Math.abs(t.effect) < 0.1;
+        value = el("strong", `tags__value${same ? "" : t.effect > 0 ? " tags__value--up" : " tags__value--down"}`,
+          same ? "about the same" : `${signed(t.effect)} ${t.effect > 0 ? "better" : "worse"}`);
+        row.setAttribute("aria-label", `${t.name}: mood ${fmt1(t.mood_with)} with it, ${fmt1(t.mood_without)} without, `
+          + (same ? "about the same." : `${Math.abs(t.effect).toFixed(1)} ${t.effect > 0 ? "better" : "worse"}.`));
       } else {
         value = el("span", "tags__value tags__value--few", "too few days");
       }
@@ -475,7 +496,7 @@ function renderTags() {
     }
     body.append(section);
   }
-  body.append(el("p", "ins-basis", `A tag needs at least 3 days with it and 3 without, and ${data.min_days} days in all, before it's compared. These are patterns, not proof that one thing causes another.`));
+  body.append(el("p", "ins-basis", `Mood is scored 1 (mad) to 5 (great). The change is the average with the tag minus the average without it. A tag needs at least 3 days with it and 3 without, and ${data.min_days} days in all, before it's compared. These are patterns, not proof that one thing causes another.`));
 }
 
 // --- Words --------------------------------------------------------------------------------------
