@@ -212,14 +212,14 @@ function renderHello() {
   let text;
   if (done === 3) {
     text = "All three check-ins done today. Lovely work, little bee.";
-    btn.textContent = "See today";
+    btn.textContent = "Track Mood";
     btn.classList.remove("btn--honey");
   } else if (slots[now]) {
     text = `${done} of 3 check-ins done today. Your ${now} one is in.`;
-    btn.textContent = "Open today";
+    btn.textContent = "Track Mood";
   } else {
     text = done ? `${done} of 3 check-ins done today.` : "No check-ins yet today.";
-    btn.textContent = `Check in for the ${now === "night" ? "night" : now}`;
+    btn.textContent = "Track Mood";
   }
   if (lateNight) {
     // Today's page opens last night's Night card at this hour.
