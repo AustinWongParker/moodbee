@@ -68,6 +68,32 @@
 .new-tag .field { margin-bottom: .5rem; }
 .new-tag .input { min-height: 2.4rem; padding: .35rem .6rem; }
 
+/* Private / public choice */
+.share { border: 0; margin: 0 0 1rem; padding: 0; min-width: 0; }
+.share__legend { font-weight: 700; padding: 0; margin-bottom: .35rem; }
+.share__options {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px;
+  border: 1.5px solid var(--line); border-radius: 999px; background: var(--surface);
+}
+.share-option {
+  display: flex; align-items: center; justify-content: center; text-align: center; cursor: pointer;
+  min-height: 2.5rem; padding: .25rem .6rem; border-radius: 999px; font-size: .88rem; font-weight: 600;
+  line-height: 1.2; user-select: none;
+}
+.share-option:hover { background: var(--honey-100); }
+.share-option__input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.share-option:has(input:checked) { background: var(--honey-500); color: var(--charcoal-900); font-weight: 800; }
+.share-option:has(input:focus-visible) { box-shadow: var(--focus); }
+.share-option:has(input[value="public"]:checked) .share-option__title::before { content: "🐝 "; }
+.share__hint { margin: .4rem 0 0; font-size: .85rem; }
+
+/* "Public" marker on a saved check-in */
+.slot__public {
+  padding: .1rem .55rem; border-radius: 999px; font-size: .75rem; font-weight: 800;
+  background: var(--honey-100); border: 1.5px solid var(--amber-600); color: var(--charcoal-900);
+}
+.slot__public::before { content: "🐝 "; }
+
 .slot__actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .slot__remove { margin-left: auto; color: var(--danger); }
 
@@ -88,4 +114,5 @@
   .day-picker__input { min-height: 2.75rem; }
   .day-picker .btn { min-width: 2.75rem; }
   .day-picker__today { display: inline-flex; align-items: center; min-height: 2.75rem; }
+  .share-option { min-height: 2.75rem; }
 }

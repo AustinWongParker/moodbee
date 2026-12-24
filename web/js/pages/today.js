@@ -21,6 +21,8 @@ const NOTE_MAX = 2000;
 const state = {
   date: null, today: null, earliest: null,
   tags: [], categories: [],
+  hasArea: false,     // the user has set an area in Settings (needed for the map)
+  lastPublic: false,  // public/private choice on the most recently saved check-in, preselected on new ones
   entries: {},   // slot -> entry from the API
   drafts: {},    // slot -> { mood, note, tagIds: Set }
   editing: {},   // slot -> true while the form is open
@@ -76,6 +78,7 @@ function draftFrom(entry) {
     mood: entry?.mood ?? null,
     note: entry?.note ?? "",
     tagIds: new Set((entry?.tags ?? []).map((t) => t.id)),
+    isPublic: entry ? entry.is_public : state.lastPublic,
   };
 }
 
@@ -109,6 +112,10 @@ function renderCard(slot, isNow) {
   });
   const head = h("div", { class: "slot__head" },
     h("h2", { id: headingId, text: slot.label }),
+    entry?.is_public && !editing
+      ? h("span", { class: "slot__public", title: "Shared with the busy bees" }, "Public",
+          h("span", { class: "visually-hidden", text: ": shared anonymously" }))
+      : null,
     isNow ? h("span", { class: "slot__now", text: "Now" }) : null,
   );
   card.append(head, editing ? renderForm(slot, entry) : renderSaved(slot, entry));
@@ -197,8 +204,41 @@ function renderForm(slot, entry) {
     }, "Remove") : null,
   );
 
-  form.append(faces, noteField, renderTags(slot, entry, draft), actions);
+  form.append(faces, noteField, renderTags(slot, entry, draft), renderSharing(slot, draft), actions);
   return form;
+}
+
+// Private / public: a two-option radio group, so arrow keys switch between them.
+function renderSharing(slot, draft) {
+  const hintId = `share-${slot.key}-hint`;
+  const option = (value, title) => {
+    const id = `share-${slot.key}-${value ? "public" : "private"}`;
+    return h("label", { class: "share-option", for: id },
+      h("input", {
+        type: "radio", id, name: `share-${slot.key}`, class: "share-option__input",
+        value: value ? "public" : "private", checked: draft.isPublic === value,
+        onchange: () => { draft.isPublic = value; draft.shareChosen = true; },
+      }),
+      h("span", { class: "share-option__title", text: title }),
+    );
+  };
+  const hint = state.hasArea
+    ? h("p", { class: "field__hint share__hint", id: hintId,
+        text: "Public: your face and note appear anonymously on the What's buzzing map near your area "
+          + "(city or state, never your exact spot) and count toward Community trends. Private stays only yours." })
+    : h("p", { class: "field__hint share__hint", id: hintId },
+        "Public check-ins only count toward global Community trends, and won't appear on the What's buzzing map "
+          + "until you ",
+        h("a", { href: "/settings#area-heading", text: "set your area in Settings" }),
+        ". Private stays only yours.");
+  return h("fieldset", { class: "share", "aria-describedby": hintId },
+    h("legend", { class: "share__legend", text: "Who sees this?" }),
+    h("div", { class: "share__options" },
+      option(false, "Private, just me"),
+      option(true, "Share with the busy bees"),
+    ),
+    hint,
+  );
 }
 
 function renderTags(slot, entry, draft) {
@@ -305,13 +345,23 @@ async function save(slot, form) {
   try {
     const { entry } = await api.post("/entries", {
       date: state.date, slot: slot.key, mood: draft.mood, note: draft.note, tag_ids: [...draft.tagIds],
+      is_public: draft.isPublic,
     });
     state.entries[slot.key] = entry;
+    state.lastPublic = entry.is_public;
     delete state.editing[slot.key];
     delete state.drafts[slot.key];
     delete state.addingTag[slot.key];
-    announce(`${slot.label} saved.`);
+    announce(`${slot.label} saved${entry.is_public ? ", shared with the busy bees" : ", private"}.`);
     rerender(slot.key, `#slot-${slot.key} .slot__edit`);
+    // Other new check-ins on the page follow the latest choice, unless one was already picked there.
+    for (const s of SLOTS) {
+      const other = state.drafts[s.key];
+      if (s.key !== slot.key && !state.entries[s.key] && other && !other.shareChosen && other.isPublic !== entry.is_public) {
+        other.isPublic = entry.is_public;
+        rerender(s.key);
+      }
+    }
   } catch (e) {
     showError(e.message);
     button.removeAttribute("aria-busy");
@@ -349,6 +399,7 @@ async function load(date) {
     const first = await api.get(`/entries?from=${date}&to=${date}`);
     state.today = first.today;
     state.earliest = first.earliest;
+    state.lastPublic = first.last_is_public === true;
     // Keep the date within what can be logged.
     let target = date;
     if (target > state.today) target = state.today;
@@ -370,7 +421,8 @@ function requestedDate() {
   return d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null;
 }
 
-await session;
+const user = await session;
+state.hasArea = Boolean(user?.location);
 const tagData = await api.get("/tags").catch((e) => { showError(e.message); return { tags: [], categories: [] }; });
 state.tags = tagData.tags;
 state.categories = tagData.categories;
