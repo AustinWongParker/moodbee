@@ -6,12 +6,16 @@ Privacy: only public check-ins count. Nothing here returns an email, a user id, 
 region level or coordinates. Any figure (a day, a window around an event, a ranked area) built from fewer than
 MIN_BEES different people is hidden, and the response says "enough": false instead. Each area says whether its
 figures include simulated users (scripts/seed_bots.py), so the page can say so.
+
+Each area's figures are the same for everyone who shares its country or region and calendar day, so each is
+kept for a minute (app/cache.py), keyed by exactly those. Each area reads only its own check-ins.
 """
 from collections import Counter, defaultdict
 from datetime import timedelta
 
 from flask import Blueprint, jsonify, request
 
+from .. import cache
 from ..auth import current_user, login_required
 from ..extensions import limiter
 from ..models import MOODS, CommunityEvent, MoodEntry, User, db
@@ -150,11 +154,10 @@ def build_area(rows, today, days, events=(), groups=None) -> dict:
 
 # --- Queries ------------------------------------------------------------------------------------
 
-def _rows(first, last, *where):
-    """Public check-ins between two dates, with the sharer's area. Never selects notes or emails."""
+def _rows(first, last, *where, extra=()):
+    """Public check-ins between two dates as (user_id, date, mood, is_bot, *extra). Never notes or emails."""
     return db.session.execute(
-        db.select(MoodEntry.user_id, MoodEntry.date, MoodEntry.mood, User.is_bot,
-                  User.region, User.country_code, User.country_name)
+        db.select(MoodEntry.user_id, MoodEntry.date, MoodEntry.mood, User.is_bot, *extra)
         .join(User, User.id == MoodEntry.user_id)
         .where(MoodEntry.is_public.is_(True), MoodEntry.date >= first, MoodEntry.date <= last, *where)
     ).all()
@@ -167,8 +170,44 @@ def _events(first, last, *where):
     ).scalars().all()
 
 
-def _core(r):
-    return (r[0], r[1], r[2], r[3])
+def _global_area(today, days):
+    """Every public check-in; ranked by country."""
+    start = today - timedelta(days=days - 1)
+    rows = _rows(start - timedelta(days=EVENT_WINDOW), today, extra=(User.country_code,))
+    names = dict(db.session.execute(
+        db.select(User.country_code, db.func.max(User.country_name)).where(User.country_code.is_not(None))
+        .group_by(User.country_code)
+    ).all())
+    by_country = defaultdict(list)
+    for r in rows:
+        if r[4]:
+            by_country[names.get(r[4]) or r[4]].append(r)
+    events = [(ev, rows) for ev in _events(start, today, CommunityEvent.scope == "global")]
+    return {"name": "Global", **build_area(rows, today, days, events, dict(by_country))}
+
+
+def _country_area(today, days, country, name):
+    """The viewer's country; its own events plus each region's local events; ranked by region."""
+    start = today - timedelta(days=days - 1)
+    rows = _rows(start - timedelta(days=EVENT_WINDOW), today, User.country_code == country, extra=(User.region,))
+    by_region = defaultdict(list)
+    for r in rows:
+        if r[4]:
+            by_region[r[4]].append(r)
+    events = []
+    for ev in _events(start, today, CommunityEvent.country_code == country,
+                      CommunityEvent.scope.in_(("country", "local"))):
+        events.append((ev, rows if ev.scope == "country" else by_region.get(ev.region, [])))
+    return {"name": name, **build_area(rows, today, days, events, dict(by_region))}
+
+
+def _local_area(today, days, country, region):
+    """The viewer's region (state, province) within their country."""
+    start = today - timedelta(days=days - 1)
+    rows = _rows(start - timedelta(days=EVENT_WINDOW), today, User.country_code == country, User.region == region)
+    events = [(ev, rows) for ev in _events(start, today, CommunityEvent.scope == "local",
+                                           CommunityEvent.country_code == country, CommunityEvent.region == region)]
+    return {"name": region, **build_area(rows, today, days, events)}
 
 
 @bp.get("")
@@ -183,51 +222,22 @@ def community():
     if days not in RANGES:
         return jsonify(error="days must be 7, 30 or 90."), 400
 
-    today = local_today(user)
-    start = today - timedelta(days=days - 1)
-    first = start - timedelta(days=EVENT_WINDOW)
+    # The viewer's own day (their time zone), country and region choose which shared answers they get.
     # Events near the end of the range still get their days after, as far as they have happened.
-    all_rows = _rows(first, today)
+    today = local_today(user)
     country = user.country_code
     region = user.region
 
-    # Global: every public check-in; ranked by country.
-    by_country = defaultdict(list)
-    country_names = {}
-    for r in all_rows:
-        if r[5]:
-            by_country[r[5]].append(_core(r))
-            country_names.setdefault(r[5], r[6] or r[5])
-    global_events = [(ev, [_core(r) for r in all_rows]) for ev in
-                     _events(start, today, CommunityEvent.scope == "global")]
-    areas = {"global": {"name": "Global", **build_area(
-        [_core(r) for r in all_rows], today, days, global_events,
-        {country_names[c]: rows for c, rows in by_country.items()})}}
-
-    # Country: the viewer's country; its own events plus each region's local events; ranked by region.
+    areas = {"global": cache.cached(("community", "global", days, today), lambda: _global_area(today, days))}
     if country:
-        c_rows = [r for r in all_rows if r[5] == country]
-        by_region = defaultdict(list)
-        for r in c_rows:
-            if r[4]:
-                by_region[r[4]].append(_core(r))
-        evs = []
-        for ev in _events(start, today, CommunityEvent.country_code == country,
-                          CommunityEvent.scope.in_(("country", "local"))):
-            ev_rows = [_core(r) for r in c_rows] if ev.scope == "country" else by_region.get(ev.region, [])
-            evs.append((ev, ev_rows))
         name = user.country_name or country
-        areas["country"] = {"name": name, **build_area([_core(r) for r in c_rows], today, days, evs, by_region)}
+        areas["country"] = cache.cached(("community", "country", days, today, country, name),
+                                        lambda: _country_area(today, days, country, name))
     else:
         areas["country"] = {"name": "Your country", "available": False, "reason": "no_area"}
-
-    # Local: the viewer's region (state, province) within their country.
     if country and region:
-        l_rows = [_core(r) for r in all_rows if r[5] == country and r[4] == region]
-        evs = [(ev, l_rows) for ev in _events(start, today, CommunityEvent.scope == "local",
-                                              CommunityEvent.country_code == country,
-                                              CommunityEvent.region == region)]
-        areas["local"] = {"name": region, **build_area(l_rows, today, days, evs)}
+        areas["local"] = cache.cached(("community", "local", days, today, country, region),
+                                      lambda: _local_area(today, days, country, region))
     else:
         areas["local"] = {"name": "Your area", "available": False,
                           "reason": "no_region" if country else "no_area"}

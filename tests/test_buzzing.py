@@ -78,6 +78,9 @@ def test_no_personal_data_and_coarse_location(app, client):
         user = add_user("private.person@example.com", dict(AUSTIN, latitude=30.2849, longitude=-97.7341))
         for h in (1, 2, 3):
             add_entry(user, hours_ago=h)
+        # Two neighbours in the same 0.1° square, so its points stay on the fine grid (see the sparse test).
+        for i in range(2):
+            add_entry(add_user(f"neighbour{i}@example.com", dict(AUSTIN, latitude=30.31, longitude=-97.68)))
         db.session.commit()
     data = get(client, scope="global").get_json()
     text = str(data)
@@ -302,3 +305,90 @@ def test_heat_and_hives_count_past_the_point_cap(app, client, monkeypatch):
     assert len(data["points"]) == 3
     assert data["hives"][0]["bees"] == 12
     assert heat_cells(data, 8)[0]["bees"] == 12
+
+
+RURAL = dict(latitude=31.4421, longitude=-100.4503, place_name="San Angelo, Texas, United States", region="Texas",
+             country_code="US", country_name="United States")
+
+
+def test_points_from_quiet_squares_are_placed_coarser(app, client):
+    """Fewer than three people in a 0.1° square: its points go to the middle of the 1° square, not near them."""
+    sign_in(client)
+    with app.app_context():
+        lone = add_user("lone@example.com", RURAL)
+        for h in (1, 2, 3, 4):
+            add_entry(lone, note="alone out here", hours_ago=h)
+        for i in range(3):  # Austin's square has three people: their points stay close
+            add_entry(add_user(f"aus{i}@example.com", AUSTIN), note="in town")
+        db.session.commit()
+    points = get(client).get_json()["points"]
+    alone = [p for p in points if p["note"] == "alone out here"]
+    town = [p for p in points if p["note"] == "in town"]
+    assert len(alone) == 4 and len(town) == 3
+    for p in alone:
+        # Around the centre of the 31°..32° x -101°..-100° square, never within the fine grid's jitter.
+        assert abs(p["lat"] - 31.5) <= buzzing.SPARSE_JITTER + 1e-9
+        assert abs(p["lon"] - -100.5) <= buzzing.SPARSE_JITTER + 1e-9
+        assert p["place"] == "San Angelo, Texas"
+    assert len({(p["lat"], p["lon"]) for p in alone}) == 4  # still spread out, and stable
+    for p in town:
+        assert abs(p["lat"] - 30.3) <= buzzing.JITTER + 1e-9 and abs(p["lon"] - -97.7) <= buzzing.JITTER + 1e-9
+    assert points == get(client).get_json()["points"]
+
+
+def test_quiet_square_counts_people_not_check_ins_or_the_window_outside(app, client):
+    """Two people with many check-ins are still a quiet square; someone from last week doesn't count today."""
+    sign_in(client)
+    with app.app_context():
+        for i in range(2):
+            user = add_user(f"pair{i}@example.com", AUSTIN)
+            for h in range(1, 6):
+                add_entry(user, note="pair", hours_ago=h)
+        add_entry(add_user("old@example.com", AUSTIN), note="old", hours_ago=72)
+        db.session.commit()
+    today = [p for p in get(client, hours=24).get_json()["points"] if p["note"] == "pair"]
+    assert len(today) == 10
+    for p in today:  # the middle of the 30°..31° x -98°..-97° square
+        assert abs(p["lat"] - 30.5) <= buzzing.SPARSE_JITTER + 1e-9
+        assert abs(p["lon"] - -97.5) <= buzzing.SPARSE_JITTER + 1e-9
+    week = [p for p in get(client, hours=168).get_json()["points"] if p["note"] == "pair"]
+    assert all(abs(p["lat"] - 30.3) <= buzzing.JITTER + 1e-9 for p in week)  # three people this week
+
+
+def test_answer_is_cached_per_area_and_viewer_area_is_not(tmp_path):
+    """The map is the same for everyone in one area for a minute; the viewer's own area is never shared."""
+    from conftest import make_app
+    app = make_app(tmp_path, PUBLIC_CACHE_SECONDS=60)
+    client = app.test_client()
+    sign_in(client)
+    set_viewer(app, "bee@example.com", AUSTIN)
+    with app.app_context():
+        add_entry(add_user("a@example.com", AUSTIN), note="first")
+        db.session.commit()
+    first = get(client, scope="local").get_json()
+    with app.app_context():
+        add_entry(add_user("b@example.com", AUSTIN), note="second")
+        db.session.commit()
+    again = get(client, scope="local").get_json()
+    assert [p["note"] for p in again["points"]] == ["first"]          # from the cache
+    assert [p["note"] for p in get(client, scope="country").get_json()["points"]] == ["second", "first"]
+    assert first["viewer"]["region"] == "Texas"
+
+    other = app.test_client()
+    sign_in(other, "other@example.com")
+    set_viewer(app, "other@example.com", DENVER)
+    theirs = get(other, scope="local").get_json()
+    assert theirs["viewer"]["region"] == "Colorado" and theirs["points"] == []   # Colorado's own answer
+    assert get(client, scope="local").get_json()["viewer"]["region"] == "Texas"
+
+
+def test_cache_can_be_turned_off(app, client):
+    sign_in(client)  # the test app has PUBLIC_CACHE_SECONDS=0
+    with app.app_context():
+        add_entry(add_user("a@example.com", AUSTIN), note="first")
+        db.session.commit()
+    get(client)
+    with app.app_context():
+        add_entry(add_user("b@example.com", AUSTIN), note="second")
+        db.session.commit()
+    assert [p["note"] for p in get(client).get_json()["points"]] == ["second", "first"]
