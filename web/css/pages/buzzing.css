@@ -82,6 +82,8 @@
 /* Heat: honeycomb cells from pale honey (quiet) to deep amber (buzzing). Fill and stroke as classes so the
    palette lives here. */
 .buzz-heat { stroke: var(--charcoal-900); stroke-opacity: .35; fill-opacity: .6; }
+/* Zoomed in to towns, the honeycomb is lighter, so the places, roads and lakes under it stay readable. */
+.buzz-map.is-close .buzz-heat { fill-opacity: .32; stroke-opacity: .25; }
 .buzz-heat--1, .buzz-heat-swatch--1 { fill: #f8d55a; background: #f8d55a; }
 .buzz-heat--2, .buzz-heat-swatch--2 { fill: #f0b323; background: #f0b323; }
 .buzz-heat--3, .buzz-heat-swatch--3 { fill: #e08e0b; background: #e08e0b; }
@@ -201,3 +203,31 @@
   .buzz-switch span { min-height: 2.75rem; display: flex; align-items: center; justify-content: center; }
   .buzz-map .leaflet-control-zoom a { width: 2.75rem; height: 2.75rem; line-height: 2.7rem; }
 }
+
+/* Place names, airports, road numbers, parks and lakes (drawLabels in buzzing.js places them so none overlap).
+   They sit under the faces and never take a click. */
+.buzz-labels { pointer-events: none; }
+.buzz-label {
+  display: flex; align-items: center; gap: 4px; white-space: nowrap; pointer-events: none;
+  font-size: 11px; line-height: 1; color: var(--charcoal-800);
+  text-shadow: 0 0 2px #fffbea, 0 0 2px #fffbea, 0 0 3px #fffbea;
+}
+.buzz-label--town { font-size: 12px; font-weight: 650; }
+.buzz-label--town.is-big { font-size: 13px; font-weight: 750; color: var(--charcoal-900); }
+.buzz-label__dot {
+  flex: none; width: 6px; height: 6px; margin-left: 2px; border-radius: 50%;
+  background: var(--charcoal-900); box-shadow: 0 0 0 1.5px var(--honey-100);
+}
+.buzz-label--town.is-big .buzz-label__dot { width: 8px; height: 8px; margin-left: 1px; background: var(--amber-800); }
+.buzz-label--airport { font-weight: 600; color: var(--charcoal-600); }
+.buzz-label--airport svg { flex: none; padding: 1px; border-radius: 3px; background: var(--charcoal-600); color: var(--honey-100); }
+/* Road numbers: a small honey shield, interstates darker. */
+.buzz-label--road {
+  justify-content: center; height: 16px; padding: 0 4px; border-radius: 4px; text-shadow: none;
+  font-size: 10px; font-weight: 800; color: var(--charcoal-900);
+  background: var(--honey-200); box-shadow: inset 0 0 0 1.5px var(--amber-600);
+}
+.buzz-label--road.is-interstate { background: var(--amber-800); color: var(--honey-100); box-shadow: inset 0 0 0 1.5px var(--charcoal-900); }
+.buzz-label--park, .buzz-label--water { justify-content: center; font-style: italic; font-weight: 600; }
+.buzz-label--park { color: #3f6626; }
+.buzz-label--water { color: #2f5f86; }

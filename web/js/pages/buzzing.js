@@ -6,6 +6,10 @@
 //
 // Layers, bottom to top (map panes, so later features slot in without reordering anything):
 //   "basemap" z 200   countries and states, one canvas (drawBasemap)
+//   "land"    z 210   lakes, rivers and national parks   } fetched in squares only when zoomed in
+//   "counties" z 220  US county lines                    } far enough (updateDetail); see
+//   "roads"   z 230   highways                           } scripts/build_map_layers.py
+//   "labels"  z 380   towns, airports, road numbers, parks and lakes, placed so none overlap (drawLabels)
 //   "heat"    z 350   honeycomb heat map of how busy each area is (drawHeat; the server counts it)
 //   markers   z 600   mood faces and number bubbles (drawPoints, rebuilt on every zoom)
 //   "hives"   z 650   bee hives over places with more than 10 different users (drawHives), above the faces
@@ -23,11 +27,12 @@ const MOOD_WORDS = { 1: "mad", 2: "upset", 3: "neutral", 4: "happy", 5: "great" 
 const SLOT_LABELS = { morning: "Morning", afternoon: "Afternoon & evening", night: "Night" };
 const WORLD = [[-56, -168], [75, 180]];
 const CELL_PX = 46;        // faces closer than this on screen join one number bubble
-const MAX_ZOOM = 9;        // the outlines are too rough to go closer, and points are coarse anyway
+const MAX_ZOOM = 11;       // close enough to tell nearby towns apart; no streets, and points are coarse anyway
 const LIST_MAX = 25;       // most check-ins listed in one bubble's popup
 const FACES_ZOOM = 8;      // from this zoom a hive's own faces show around it too
 const HEAT_PX = 32;        // the smallest heat hexagon drawn is at least this many pixels across
 const HEAT_STEPS = 5;      // shades in the heat map, quiet to buzzing
+const CLOSE_ZOOM = 7;      // from here the viewer's own region and the heat map are paler
 
 const errorBox = $("buzz-error");
 const statusLine = $("status");
@@ -103,8 +108,10 @@ function featureStyle(feature, kind) {
     return { color: cssVar("--amber-600"), weight: 0.9, opacity: 0.9, fillColor: mine ? cssVar("--honey-200") : cssVar("--honey-100"),
              fillOpacity: 1 };
   }
+  // Zoomed in, the viewer's region is only a little deeper, so roads and towns on it stand out.
+  const close = map.getZoom() >= CLOSE_ZOOM - 0.01;
   return { color: cssVar("--amber-600"), weight: mine ? 1.6 : 0.5, opacity: mine ? 1 : 0.55,
-           fillColor: cssVar("--honey-400"), fillOpacity: mine ? 0.75 : 0 };
+           fillColor: cssVar("--honey-400"), fillOpacity: mine ? (close ? 0.3 : 0.75) : 0 };
 }
 
 let basemapLayers = [];
@@ -161,6 +168,273 @@ function moveTo(scope, animate = true) {
   const options = { animate, padding: [16, 16], maxZoom: scope === "local" ? 8 : 6 };
   if (target.bounds) map.fitBounds(target.bounds, options);
   else map.setView(target.center, target.zoom, { animate });
+}
+
+// --- Places, roads and landmarks ---------------------------------------------------------------
+// Big cities come with the outlines (img/map/cities.json). Everything else is cut into squares of the
+// world (img/map/tiles, see scripts/build_map_layers.py) and fetched only once the map is zoomed in far
+// enough for that layer and the square is in view, so a phone on the world view loads none of it.
+// Points are [name, ..., zoom, lon, lat]; shapes are [zoom, ..., parts], each part whole thousandths of a
+// degree: the first point, then the step to each next one.
+
+const DETAIL_ZOOM = 4;            // below this the map is countries and states only
+const TILE_PAD = 0.25;            // fetch squares this far (share of the view) past each edge
+const DETAIL_STYLE = {
+  "roads-major": { pane: "roads", line: true },
+  "roads-minor": { pane: "roads", line: true },
+  "counties": { pane: "counties", line: true },
+  "lakes-big": { pane: "land" }, "lakes-small": { pane: "land" },
+  "rivers-big": { pane: "land", line: true }, "rivers-small": { pane: "land", line: true },
+  "parks": { pane: "land" },
+};
+const COLORS = { water: "#a9c7de", waterLine: "#7fa6c4", park: "#b9d79a", parkLine: "#7fa65a", county: "#b07d00",
+                 highway: "#a86a00" };
+
+let cities = [];
+let tileIndex = null;
+let tileIndexLoading = null;
+const tiles = new Map();          // "layer/x_y" -> { layer, groups: [{ z, layer }], labels: [...] } once loaded
+const renderers = {};
+let labelLayer = null;
+
+for (const [name, z] of [["land", 210], ["counties", 220], ["roads", 230], ["labels", 380]]) {
+  map.createPane(name).style.zIndex = String(z);
+  if (name !== "labels") renderers[name] = L.canvas({ pane: name, padding: 0.3 });
+}
+map.getPane("labels").classList.add("buzz-labels");
+
+// A layer shows from its zoom; zoom snaps to quarters, so 5.75 counts as 6 for "from zoom 6".
+const shows = (z, zoom = map.getZoom()) => zoom + 0.26 >= z;
+
+function decode(part) {
+  const out = [];
+  let x = 0;
+  let y = 0;
+  for (let i = 0; i < part.length; i += 2) {
+    x += part[i];
+    y += part[i + 1];
+    out.push([y / 1000, x / 1000]);
+  }
+  return out;
+}
+
+function shapeStyle(name, kind) {
+  const amber = cssVar("--amber-600");
+  switch (name) {
+    case "roads-major": return { color: COLORS.highway, weight: 2.4, opacity: 0.9 };
+    case "roads-minor": return kind === 1 ? { color: COLORS.highway, weight: 2, opacity: 0.85 }
+      : { color: amber, weight: 1.2, opacity: 0.8 };
+    case "counties": return { color: COLORS.county, weight: 0.6, opacity: 0.35, fill: false };
+    case "lakes-big": case "lakes-small":
+      return { color: COLORS.waterLine, weight: 0.6, fillColor: COLORS.water, fillOpacity: 1 };
+    case "rivers-big": case "rivers-small": return { color: COLORS.waterLine, weight: 1, opacity: 0.9 };
+    default: return { color: COLORS.parkLine, weight: 0.8, opacity: 0.8, fillColor: COLORS.park, fillOpacity: 0.55 };
+  }
+}
+
+// One canvas path per zoom (and road kind) in a square, rather than one per road: far fewer layers to draw.
+function buildTile(name, records) {
+  const style = DETAIL_STYLE[name];
+  const labels = [];
+  if (!style) {   // points: towns [name, z, lon, lat], airports [name, code, z, lon, lat]
+    for (const r of records) {
+      if (name === "towns") labels.push({ kind: "town", text: r[0], z: r[1], lat: r[3], lon: r[2] });
+      else labels.push({ kind: "airport", text: r[0], code: r[1], z: r[2], lat: r[4], lon: r[3] });
+    }
+    return { name, groups: [], labels };
+  }
+  const groups = new Map();
+  for (const r of records) {
+    const z = r[0];
+    const parts = r[r.length - 1].map(decode);
+    const kind = name.startsWith("roads") ? r[1] : 0;
+    const key = `${z}:${kind}`;
+    if (!groups.has(key)) groups.set(key, { z, kind, parts: [] });
+    groups.get(key).parts.push(...parts);
+    const text = name.startsWith("roads") ? r[2] : name === "counties" ? "" : r[1];
+    if (text && parts.length) {
+      if (name.startsWith("roads")) {
+        // A road's name sits halfway along its longest piece.
+        const longest = parts.reduce((a, b) => (b.length > a.length ? b : a));
+        const [lat, lon] = longest[Math.floor(longest.length / 2)];
+        const major = text.startsWith("I-");
+        labels.push({ kind: "road", text, z: Math.max(z, major ? 6 : 8), lat, lon, major });
+      } else {
+        const b = L.latLngBounds(parts[0]);
+        const c = b.getCenter();
+        labels.push({ kind: name === "parks" ? "park" : "water", text, z: Math.max(z + 1, name === "parks" ? 6 : 7),
+                      lat: c.lat, lon: c.lng });
+      }
+    }
+  }
+  const out = [];
+  for (const g of groups.values()) {
+    const options = { ...shapeStyle(name, g.kind), renderer: renderers[style.pane], interactive: false,
+                      smoothFactor: 1.5 };
+    out.push({ z: g.z, layer: style.line ? L.polyline(g.parts, options) : L.polygon(g.parts, options) });
+  }
+  // Major roads draw on top of minor ones in the same square.
+  out.sort((a, b) => (a.layer.options.weight || 0) - (b.layer.options.weight || 0));
+  return { name, groups: out, labels };
+}
+
+async function getJSON(url) {
+  const r = await fetch(url, { credentials: "same-origin" });
+  if (!r.ok) throw new Error(`${url}: ${r.status}`);
+  return r.json();
+}
+
+function tileBox(info, key) {
+  if (info.wide[key]) return info.wide[key];
+  const [x, y] = key.split("_").map(Number);
+  return [x * info.tile, y * info.tile, (x + 1) * info.tile, (y + 1) * info.tile];
+}
+
+function viewBox(pad = TILE_PAD) {
+  const b = map.getBounds().pad(pad);
+  return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+}
+
+const overlaps = (a, b) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
+
+// Fetch the squares now in view for every layer this zoom shows, and show or hide what is loaded.
+function updateDetail() {
+  const zoom = map.getZoom();
+  const close = zoom >= CLOSE_ZOOM - 0.01;
+  if (close !== map.getContainer().classList.contains("is-close")) {
+    map.getContainer().classList.toggle("is-close", close);
+    drawBasemap();
+  }
+  if (zoom < DETAIL_ZOOM - 0.01) {
+    for (const t of tiles.values()) if (t.groups) for (const g of t.groups) g.layer.remove();
+    drawLabels();
+    return;
+  }
+  if (!tileIndex) {
+    tileIndexLoading ??= getJSON("/img/map/tiles/index.json")
+      .then((index) => { tileIndex = index; updateDetail(); })
+      .catch((err) => { console.error(err); tileIndexLoading = null; });
+    drawLabels();
+    return;
+  }
+  const view = viewBox();
+  const wanted = new Set();
+  for (const [name, info] of Object.entries(tileIndex)) {
+    if (!shows(info.zoom, zoom)) continue;
+    for (const key of info.tiles) {
+      if (!overlaps(tileBox(info, key), view)) continue;
+      const id = `${name}/${key}`;
+      wanted.add(id);
+      if (!tiles.has(id)) {
+        tiles.set(id, { loading: true });
+        getJSON(`/img/map/tiles/${id}.json`)
+          .then((records) => { tiles.set(id, buildTile(name, records)); scheduleDetail(); })
+          .catch((err) => { console.error(err); tiles.delete(id); });
+      }
+    }
+  }
+  for (const [id, t] of tiles) {
+    if (!t.groups) continue;
+    for (const g of t.groups) {
+      const on = wanted.has(id) && shows(g.z, zoom);
+      if (on && !map.hasLayer(g.layer)) g.layer.addTo(map);
+      else if (!on && map.hasLayer(g.layer)) g.layer.remove();
+    }
+  }
+  drawLabels(wanted);
+}
+
+let detailFrame = 0;
+function scheduleDetail() {
+  if (detailFrame) return;
+  detailFrame = requestAnimationFrame(() => { detailFrame = 0; updateDetail(); });
+}
+
+// --- Labels: towns, airports, road numbers, parks and lakes, without piling up ---
+// Candidates are placed best first (big cities, then towns, airports, roads, landmarks); one that would
+// overlap a label already placed is left out until the map is zoomed in further.
+
+const LABEL_ORDER = { town: 0, airport: 1, road: 2, park: 3, water: 4 };
+const measure = document.createElement("canvas").getContext("2d");
+const PLANE = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" ' +
+  'd="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>';
+
+function textWidth(text, font) {
+  measure.font = font;
+  return measure.measureText(text).width;
+}
+
+const escapeHtml = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+function labelIcon(c, zoom) {
+  const font = getComputedStyle(map.getContainer()).fontFamily;
+  if (c.kind === "town") {
+    const big = c.z <= 4 || (c.z <= 6 && zoom >= 9);
+    const size = big ? 13 : 12;
+    const w = Math.ceil(textWidth(c.text, `${big ? 750 : 650} ${size}px ${font}`)) + 14;
+    return { html: `<i class="buzz-label__dot"></i>${escapeHtml(c.text)}`, cls: `buzz-label buzz-label--town${big ? " is-big" : ""}`,
+             w, h: 18, anchor: [5, 9] };
+  }
+  if (c.kind === "airport") {
+    const text = zoom >= 9 ? c.text : c.code || c.text;
+    const w = Math.ceil(textWidth(text, `600 11px ${font}`)) + 20;
+    return { html: `${PLANE}${escapeHtml(text)}`, cls: "buzz-label buzz-label--airport", w, h: 17, anchor: [8, 8] };
+  }
+  if (c.kind === "road") {
+    const w = Math.ceil(textWidth(c.text, `800 10px ${font}`)) + 10;
+    return { html: escapeHtml(c.text), cls: `buzz-label buzz-label--road${c.major ? " is-interstate" : ""}`, w, h: 16,
+             anchor: [w / 2, 8] };
+  }
+  const w = Math.ceil(textWidth(c.text, `italic 600 11px ${font}`)) + 6;
+  return { html: escapeHtml(c.text), cls: `buzz-label buzz-label--${c.kind}`, w, h: 15, anchor: [w / 2, 7] };
+}
+
+function drawLabels(wanted = new Set()) {
+  labelLayer?.remove();
+  const zoom = map.getZoom();
+  if (zoom < 2.99) { labelLayer = null; return; }
+  const view = viewBox(0.05);
+  const inView = (c) => c.lon >= view[0] && c.lon <= view[2] && c.lat >= view[1] && c.lat <= view[3];
+  const candidates = cities.filter((c) => shows(c.z, zoom) && inView(c));
+  for (const id of wanted) {
+    const t = tiles.get(id);
+    if (!t?.labels) continue;
+    for (const c of t.labels) if (shows(c.z, zoom) && inView(c)) candidates.push(c);
+  }
+  candidates.sort((a, b) => a.z - b.z || LABEL_ORDER[a.kind] - LABEL_ORDER[b.kind]);
+  const placed = [];
+  const seenRoads = [];
+  const markers = [];
+  const size = map.getSize();
+  for (const c of candidates) {
+    if (markers.length >= 160) break;
+    const icon = labelIcon(c, zoom);
+    const p = map.latLngToContainerPoint([c.lat, c.lon]);
+    const box = [p.x - icon.anchor[0] - 3, p.y - icon.anchor[1] - 3, p.x - icon.anchor[0] + icon.w + 3,
+                 p.y - icon.anchor[1] + icon.h + 3];
+    if (box[2] < 0 || box[0] > size.x || box[3] < 0 || box[1] > size.y) continue;
+    if (placed.some((b) => b[0] < box[2] && b[2] > box[0] && b[1] < box[3] && b[3] > box[1])) continue;
+    // The same road number at most once every 220 pixels.
+    if (c.kind === "road" && seenRoads.some((r) => r.text === c.text && Math.hypot(r.x - p.x, r.y - p.y) < 220)) continue;
+    if (c.kind === "road") seenRoads.push({ text: c.text, x: p.x, y: p.y });
+    placed.push(box);
+    markers.push(L.marker([c.lat, c.lon], {
+      pane: "labels", interactive: false, keyboard: false,
+      icon: L.divIcon({ className: icon.cls, html: icon.html, iconSize: [icon.w, icon.h], iconAnchor: icon.anchor }),
+    }));
+  }
+  labelLayer = L.layerGroup(markers).addTo(map);
+}
+
+map.on("moveend", scheduleDetail);
+
+async function startDetail() {
+  try {
+    cities = (await getJSON("/img/map/cities.json")).map(([text, z, lon, lat]) => ({ kind: "town", text, z, lat, lon }));
+  } catch (err) {
+    console.error(err);
+  }
+  scheduleDetail();
 }
 
 // --- Points -------------------------------------------------------------------------------------
@@ -291,11 +565,20 @@ function clusterMarker(cell) {
   return marker;
 }
 
+// Points are placed on a 0.1-degree grid with a little jitter. Zoomed in close, faces in the same grid
+// square would spread out and look like exact spots, so groups are never smaller than one square.
+function privacyCellPx() {
+  const c = map.getCenter();
+  const a = map.project([c.lat, c.lng]);
+  const b = map.project([c.lat + 0.1, c.lng]);
+  return Math.max(CELL_PX, Math.abs(a.y - b.y));
+}
+
 export function drawPoints(points = state.points) {
   pointLayer?.remove();
   // Far out, a hive stands in for its own faces.
   if (map.getZoom() < FACES_ZOOM - 0.01) points = points.filter((p) => p.hive === null || p.hive === undefined);
-  pointLayer = L.layerGroup(clusterPoints(points).map((cell) =>
+  pointLayer = L.layerGroup(clusterPoints(points, privacyCellPx()).map((cell) =>
     cell.points.length === 1 ? singleMarker(cell.points[0]) : clusterMarker(cell)));
   pointLayer.addTo(map);
 }
@@ -592,6 +875,7 @@ async function start() {
   try {
     await loadOutlines();
     drawBasemap();
+    startDetail();
   } catch (err) {
     console.error(err);
     errorBox.textContent = "Couldn't load the map outlines. The faces are still in the right places.";
