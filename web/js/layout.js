@@ -45,7 +45,7 @@ function renderHeader(user, pending = false) {
   if (pending) {
     actions = "";
   } else if (!user && currentPage !== "signin") {
-    actions = '<a class="btn btn--small" href="/signin">Sign in</a>';
+    actions = '<a class="btn btn--small" href="/signin">Sign in / Sign up</a>';
   } else if (user && isPublic) {
     actions = '<a class="btn btn--small" href="/dashboard">Open moodbee</a>' + logout;
   } else if (user) {

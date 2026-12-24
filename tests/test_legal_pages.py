@@ -77,3 +77,9 @@ def test_donation_url_from_environment(tmp_path, monkeypatch):
     monkeypatch.setenv("DONATION_URL", "  https://ko-fi.example/moodbee  ")
     client = make_app(tmp_path).test_client()
     assert client.get("/api/meta").get_json()["donation_url"] == "https://ko-fi.example/moodbee"
+
+
+def test_header_button_says_sign_in_or_sign_up():
+    layout = (config.WEB_DIR / "js" / "layout.js").read_text(encoding="utf-8")
+    assert 'href="/signin">Sign in / Sign up</a>' in layout
+    assert "No password to remember" not in page_text("landing")
