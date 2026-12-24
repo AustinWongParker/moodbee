@@ -30,6 +30,10 @@ const CELL_PX = 46;        // faces closer than this on screen join one number b
 const MAX_ZOOM = 11;       // close enough to tell nearby towns apart; no streets, and points are coarse anyway
 const LIST_MAX = 25;       // most check-ins listed in one bubble's popup
 const FACES_ZOOM = 8;      // from this zoom a hive's own faces show around it too
+const FAN_ZOOM = 7;        // from this zoom a group shows its faces, fanned out around its spot, not just a number
+const FAN_MAX = 12;        // most faces fanned out from one group; past that, the newest 11 and a "+N" bubble
+const FAN_CELL_PX = 170;   // fanned groups are at least this far apart on screen, so fans don't run into each other
+const FAN_STEP_PX = 23;    // spacing of the faces in a fan (a sunflower pattern)
 const HEAT_PX = 32;        // the smallest heat hexagon drawn is at least this many pixels across
 const HEAT_STEPS = 5;      // shades in the heat map, quiet to buzzing
 const CLOSE_ZOOM = 7;      // from here the viewer's own region and the heat map are paler
@@ -540,12 +544,13 @@ function singleMarker(p) {
   return marker;
 }
 
-function clusterMarker(cell) {
+function clusterMarker(cell, shown = null) {
   const n = cell.points.length;
   const size = n < 10 ? 34 : n < 50 ? 42 : 50;
+  const text = shown === null ? (n > 999 ? "999+" : String(n)) : `+${n - shown > 999 ? "999" : n - shown}`;
   const icon = L.divIcon({
     className: `buzz-cell buzz-cell--m${averageMood(cell.points)}`,
-    html: `<span>${n > 999 ? "999+" : n}</span>`,
+    html: `<span>${text}</span>`,
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
   });
@@ -574,12 +579,36 @@ function privacyCellPx() {
   return Math.max(CELL_PX, Math.abs(a.y - b.y));
 }
 
+// Zoomed in, a group shows its faces instead of only a number: laid out in a sunflower around the group's
+// spot, newest in the middle. Where a face sits in the fan says nothing about where that person is (the
+// order is by time), so this is no more exact than the group itself. A big group keeps a "+N" bubble in the
+// middle for the rest; clicking it still lists them all.
+function fanMarkers(cell) {
+  const zoom = map.getZoom();
+  const centre = map.project([cell.lat, cell.lon], zoom);
+  const newest = [...cell.points].sort((a, b) => a.minutes_ago - b.minutes_ago);
+  const overflow = newest.length > FAN_MAX;
+  const faces = overflow ? newest.slice(0, FAN_MAX - 1) : newest;
+  const markers = [];
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  faces.forEach((p, i) => {
+    const k = i + (overflow ? 1 : 0);  // slot 0 (the middle) is the bubble's when there is one
+    const r = k === 0 ? 0 : FAN_STEP_PX * Math.sqrt(k + 0.6);
+    const at = map.unproject([centre.x + r * Math.cos(k * golden), centre.y + r * Math.sin(k * golden)], zoom);
+    markers.push(singleMarker({ ...p, lat: at.lat, lon: at.lng }));
+  });
+  if (overflow) markers.push(clusterMarker(cell, faces.length));
+  return markers;
+}
+
 export function drawPoints(points = state.points) {
   pointLayer?.remove();
   // Far out, a hive stands in for its own faces.
   if (map.getZoom() < FACES_ZOOM - 0.01) points = points.filter((p) => p.hive === null || p.hive === undefined);
-  pointLayer = L.layerGroup(clusterPoints(points, privacyCellPx()).map((cell) =>
-    cell.points.length === 1 ? singleMarker(cell.points[0]) : clusterMarker(cell)));
+  const fan = map.getZoom() >= FAN_ZOOM - 0.01;
+  const cells = clusterPoints(points, fan ? Math.max(FAN_CELL_PX, privacyCellPx()) : privacyCellPx());
+  pointLayer = L.layerGroup(cells.flatMap((cell) =>
+    cell.points.length === 1 ? [singleMarker(cell.points[0])] : fan ? fanMarkers(cell) : [clusterMarker(cell)]));
   pointLayer.addTo(map);
 }
 
