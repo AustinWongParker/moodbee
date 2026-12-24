@@ -4,7 +4,7 @@ import pytest
 from app import config, mail
 from app.extensions import limiter
 from app.models import AiSummary, AuthToken, LoginCode, SignInEvent, User, db
-from conftest import last_code, make_app, post, sign_in
+from conftest import csrf, last_code, make_app, post, sign_in
 
 
 def _wrong(code: str) -> str:
@@ -53,20 +53,35 @@ def test_throttle_rows_hold_no_email_or_ip(app, client):
     post(client, "/api/auth/start", {"email": "private@example.com"})
     with app.app_context():
         rows = db.session.execute(db.select(SignInEvent)).scalars().all()
-        assert len(rows) == 1
-        assert "private" not in rows[0].email_key and "127.0.0.1" not in rows[0].email_key
+        assert len(rows) == 2  # one for the address, one for the network
+        for row in rows:
+            assert "private" not in row.email_key and "127.0.0.1" not in row.email_key
 
 
 # --- S2: site-wide cap on sign-in emails --------------------------------------------------------
 
+def _start_from(client, email, ip):
+    """POST /api/auth/start from another network."""
+    token = csrf(client)
+    return client.post("/api/auth/start", json={"email": email}, headers={"X-CSRF-Token": token},
+                       environ_base={"REMOTE_ADDR": ip})
+
+
 def test_site_wide_daily_email_cap(app, client):
-    app.config["SIGNIN_EMAIL_DAILY_CAP"] = 3
-    for i in range(3):
-        limiter.reset()
-        assert post(client, "/api/auth/start", {"email": f"r{i}@example.com"}).status_code == 200
-    limiter.reset()
-    r = post(client, "/api/auth/start", {"email": "r9@example.com"})
-    assert r.status_code == 503 and len(mail.outbox) == 3
+    """New sign-ups stop at 80% of the cap; the rest is kept for people who already have an account."""
+    app.config["SIGNIN_EMAIL_DAILY_CAP"] = 5
+    with app.app_context():
+        db.session.add(User(email="old@example.com"))
+        db.session.commit()
+    others = [app.test_client() for _ in range(6)]  # different networks, so the per-network limit stays out of it
+    for i in range(4):
+        assert _start_from(others[i], f"r{i}@example.com", f"10.0.0.{i}").status_code == 200
+    r = _start_from(others[4], "r9@example.com", "10.0.0.9")
+    assert r.status_code == 503 and len(mail.outbox) == 4
+    r = _start_from(others[5], "old@example.com", "10.0.1.1")
+    assert r.status_code == 200 and len(mail.outbox) == 5
+    r = _start_from(others[5], "old@example.com", "10.0.1.1")
+    assert r.status_code == 503 and len(mail.outbox) == 5
 
 
 # --- S3: AI summary bought twice by parallel requests -------------------------------------------
@@ -212,7 +227,9 @@ def test_delete_account_also_removes_pending_codes(app, client):
     assert post(client, "/api/me", {"confirm": True}, method="DELETE").status_code == 200
     with app.app_context():
         assert db.session.execute(db.select(LoginCode)).scalars().all() == []
-        assert db.session.execute(db.select(SignInEvent)).scalars().all() == []
+        # Only the per-network counts stay (they don't name the address) until they are a day old.
+        left = db.session.execute(db.select(SignInEvent.email_key)).scalars().all()
+        assert left and all(key.startswith("ip:") for key in left)
 
 
 def test_export_lists_sign_ins(client):

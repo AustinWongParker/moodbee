@@ -8,9 +8,13 @@ Skipped only for requests that cannot come from a cross-site page:
 - with an `X-Moodbee-Client` header on the two sign-in routes only (the phone app signing in; custom headers
   need CORS, which is off). Anywhere else the header changes nothing, so it can never stand in for the token.
 State-changing API requests must also send JSON (forms can't) and, if the browser sends an Origin, it must be ours.
+
+Host check: requests whose Host header isn't one of ALLOWED_HOSTS (app/config.py) get a 400, so a page on another
+site whose name points at this computer can't talk to the local server. GET /api/meta is exempt (health checks).
 """
 import hashlib
 import hmac
+import re
 import secrets
 
 from flask import current_app, g, jsonify, request
@@ -47,6 +51,39 @@ def csrf_token() -> str:
     return g.csrf_token
 
 
+def host_allowed(host: str, allowed) -> bool:
+    """Host header (with or without a port) against names like "example.org", ".example.org" (any subdomain)
+    or "[::1]"."""
+    host = (host or "").strip().lower()
+    if host.startswith("["):
+        name, bracket, rest = host.partition("]")
+        if not bracket or (rest and not re.fullmatch(r":\d{1,5}", rest)):
+            return False
+        name += "]"
+    else:
+        name, _, port = host.partition(":")
+        if port and not port.isdigit():
+            return False
+    if not name:
+        return False
+    for ref in allowed:
+        if ref.startswith("."):
+            if name.endswith(ref) and len(name) > len(ref):
+                return True
+        elif name == ref:
+            return True
+    return False
+
+
+def check_host():
+    """before_request hook: refuse unknown Host names."""
+    if request.method == "GET" and request.path == "/api/meta":
+        return None
+    if not host_allowed(request.headers.get("Host", ""), current_app.config["ALLOWED_HOSTS"]):
+        return jsonify(error="Unknown host."), 400
+    return None
+
+
 def _same_origin(origin: str) -> bool:
     return origin.rstrip("/") == request.host_url.rstrip("/")
 
@@ -71,6 +108,7 @@ def check_request():
     return None
 
 
+TURNSTILE_ORIGIN = "https://challenges.cloudflare.com"
 CSP = "; ".join([
     "default-src 'self'",
     "script-src 'self'",
@@ -85,12 +123,15 @@ CSP = "; ".join([
     "form-action 'self'",
     "frame-ancestors 'none'",
 ])
+# With the Turnstile check on, the sign-in page loads Cloudflare's script and its widget (an iframe).
+CSP_WITH_TURNSTILE = CSP.replace("script-src 'self'", f"script-src 'self' {TURNSTILE_ORIGIN}") + \
+    f"; frame-src {TURNSTILE_ORIGIN}"
 
 
 def add_headers(response):
     """after_request hook: security headers and the CSRF cookie."""
     h = response.headers
-    h["Content-Security-Policy"] = CSP
+    h["Content-Security-Policy"] = CSP_WITH_TURNSTILE if current_app.config.get("TURNSTILE_ON") else CSP
     h["X-Frame-Options"] = "DENY"
     h["X-Content-Type-Options"] = "nosniff"
     h["Referrer-Policy"] = "strict-origin-when-cross-origin"

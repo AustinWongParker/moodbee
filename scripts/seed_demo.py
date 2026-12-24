@@ -3,10 +3,11 @@
     .venv\\Scripts\\python scripts\\seed_demo.py you@example.com            (60 days)
     .venv\\Scripts\\python scripts\\seed_demo.py you@example.com --days 120
 
-Refuses to run in production. Replaces that account's check-ins in the period; creates the account if needed.
+Refuses to run in production or with DATABASE_URL set. Replaces that account's check-ins in the period; creates the account if needed.
 Weather isn't invented: Insights loads the real weather once the account has an area set in Settings.
 """
 import argparse
+import os
 import random
 import sys
 from datetime import timedelta
@@ -43,8 +44,8 @@ def main():
     args = parser.parse_args()
 
     app = create_app()
-    if app.config["MOODBEE_ENV"] == "production":
-        sys.exit("seed_demo.py never runs in production.")
+    if app.config["MOODBEE_ENV"] == "production" or os.environ.get("DATABASE_URL", "").strip():
+        sys.exit("seed_demo.py only runs on a local test database: never in production or with DATABASE_URL set.")
     rng = random.Random(args.seed)
 
     with app.app_context():
