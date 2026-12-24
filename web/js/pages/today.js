@@ -512,12 +512,13 @@ window.addEventListener("popstate", () => load(requestedDate() || state.today));
 await load(requestedDate() || LATEST);
 
 // Arriving from the dashboard with #slot-morning (etc.): the cards are drawn by script, so the browser
-// couldn't jump there itself. Scroll to that check-in and put the keyboard on its first face.
+// couldn't jump there itself. Scroll to that check-in and put the keyboard on its header button, not on a face:
+// a focused face looks picked, and an arrow key or space would really pick it.
 const target = arrivedFor && document.getElementById(`slot-${arrivedFor}`);
 arrivedFor = null;  // used up: changing the day later opens by the clock
 if (target) {
   target.scrollIntoView({ block: "start" });
-  target.querySelector(".slot__body input, .slot__body button")?.focus({ preventScroll: true });
+  target.querySelector(".slot__toggle")?.focus({ preventScroll: true });
 }
 
 // Follow the clock: when morning turns to afternoon (and so on) while the page is open, open the new part of
