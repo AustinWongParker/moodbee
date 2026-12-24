@@ -5,7 +5,7 @@ A plan only. Nothing here is built yet, and payments are not switched on.
 moodbee will make money in three ways and no others:
 
 1. **Free**: everything you need to track your mood, forever.
-2. **Supporter**: one paid tier, about $3 a month or $24 a year.
+2. **Supporter**: one paid tier, $3 a month or $24 a year ($20 a year for founding supporters).
 3. **Donations**: a one-off "buy the bees a coffee" gift, with nothing unlocked.
 
 No ads, no trackers, no selling data. Mood notes are close to health data. The FTC has fined apps that shared it
@@ -124,10 +124,14 @@ someone else" or by donations. Size M. Phase 5.
 
 ## 4. Pricing
 
+Decided (2026-12-23): the user approved these prices.
+
 - **Supporter: $3 a month or $24 a year** (the year is two-thirds of 12 months). Below Daylio ($4.99/$35.99) and
   Bearable ($6.99/$34.99), because moodbee is smaller and the point is support, not profit.
-- **Founding supporters**: anyone who joins in the first three months (or the first 200 people) keeps $20 a year for
-  as long as they stay subscribed. Implemented as a separate Stripe price, no special code.
+- **Founding supporters**: anyone who joins in the first three months after payments go live pays $20 a year
+  instead of $24, and keeps that price for as long as they stay subscribed. It is a separate Stripe price; Checkout
+  offers it in place of the $24 yearly price until `FOUNDING_UNTIL` (a date in config, three months after launch).
+  Someone who cancels and comes back later pays the price of the day.
 - **No lifetime price at first.** Each AI reflection costs money every time, so a one-off payment for ongoing AI use
   doesn't add up. Revisit once real AI costs per supporter are known from `AiSummary` counts and the Anthropic usage
   page. If added, it could cover every perk except P1.
@@ -277,7 +281,7 @@ Nothing about mood, notes or tags is sent to Stripe. Stripe gets only the moodbe
   Stripe, so the perk works at once even if the webhook is late (Render's free plan sleeps; Stripe retries webhooks
   for days, but the person is waiting now).
 - Config in `app/config.py`: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_MONTH`, `STRIPE_PRICE_YEAR`,
-  `STRIPE_PRICE_FOUNDING`, `BILLING_COUNTRIES` (default `US`), `BILLING_ENABLED` (off by default). All from `data/.env`; test-mode keys on UAT, live keys
+  `STRIPE_PRICE_FOUNDING`, `FOUNDING_UNTIL`, `BILLING_COUNTRIES` (default `US`), `BILLING_ENABLED` (off by default). All from `data/.env`; test-mode keys on UAT, live keys
   only on production. The user types the keys.
 - `app/security.py` (shared): the webhook route must skip the CSRF and JSON checks; its signature is its protection.
 - `requirements.txt`: the `stripe` package. Tests use Stripe's signed test payloads built locally (no network), like
@@ -357,7 +361,7 @@ approval of prices, terms and accounts.
 ## 8. Decisions for the user
 
 1. ~~Free AI limit~~ Decided: free stays one a day of the last 30 days (section 3, P1).
-2. Price: $3/$24 with $20 founding, or something else in the $2–4 range.
+2. ~~Price~~ Decided: $3 a month, $24 a year, $20 a year for founding supporters who join in the first three months (section 4).
 3. ~~Provider~~ Decided: plain Stripe with Stripe Tax, payments US-only at launch (section 5).
 4. ~~Donations~~ Decided with 3: a Stripe Payment Link, US-only.
 5. Whether to offer pay-what-you-can supporter months (phase 5).
