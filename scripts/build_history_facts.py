@@ -68,6 +68,8 @@ BLOCKLIST = r"""
     secret\s+police the\s+troubles gunpoint accident\w* trapped heat\s+wave\w* stolen theft\w* robber\w*
     by\s+force through\s+force forces cultural\s+revolution hitler stalin mussolini
     bloody blood\w* grave|graves mourn\w* tomb\w* corpse\w* buried burial\w* cemeter\w* widow\w* orphan\w*
+    klan klux confederate\w* islamic\s+state isis isil caliphate jihad\w* propaganda militia\w* supremac\w*
+    extremis\w* neo-nazi\w* excommunicat\w* desegregat\w*
 """
 BLOCK_RE = re.compile(r"\b(?:" + "|".join(BLOCKLIST.split()) + r")\b", re.IGNORECASE)
 

@@ -18,5 +18,5 @@ calendar dates (Feb 29 included), keyed by `MM-DD`.
   file is therefore an adaptation and is shared under the same CC BY-SA 4.0 license.
 - **Built by:** `scripts/build_history_facts.py`, run once by hand. The server only reads this file: no visitor data
   goes to Wikipedia. Rebuilding gives slightly different facts, as Wikipedia's lists change over time.
-- **Size:** 7,163 facts. Most dates have fewer than 60 (median 19, fewest 5 on 07-02): a date article lists
+- **Size:** 7,127 facts. Most dates have fewer than 60 (median 19, fewest 5 on 07-02): a date article lists
   about 50 events, and over half are about wars, deaths or disasters.
