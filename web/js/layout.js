@@ -9,6 +9,7 @@
 
 import { api, ApiError } from "./api.js";
 import "./pwa.js"; // service worker and the "add to home screen" hint
+import { setAnimationsOff } from "./motion.js"; // the user's "animations off" choice (Settings)
 
 const NAV = [
   { page: "dashboard", href: "/dashboard", label: "Home",
@@ -127,4 +128,7 @@ export const session = loadSession();
 // Draw at once (app pages: the server already checked sign-in), then again when we know the user.
 renderHeader(isPublic ? null : {}, true);
 renderFooter();
-session.then((user) => renderHeader(user));
+session.then((user) => {
+  renderHeader(user);
+  if (user) setAnimationsOff(user.animations_off === true);  // the account's choice wins over this device's memory
+});

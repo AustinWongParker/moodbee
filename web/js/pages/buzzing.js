@@ -15,6 +15,7 @@
 
 import { api, ApiError } from "../api.js";
 import { session } from "../layout.js";
+import { motionOff } from "../motion.js";
 
 const L = window.L;
 const $ = (id) => document.getElementById(id);
@@ -70,7 +71,13 @@ const plural = (n, one, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? 
 
 // --- The map ------------------------------------------------------------------------------------
 
+// Animations off (Settings, or the device asks for less motion): the map jumps instead of gliding.
+const still = motionOff();
 const map = L.map("buzz-map", {
+  zoomAnimation: !still,
+  fadeAnimation: !still,
+  markerZoomAnimation: !still,
+  inertia: !still,
   attributionControl: false,   // credited under the map instead
   minZoom: 0,               // the whole world fits on a phone
   maxZoom: MAX_ZOOM,
@@ -149,6 +156,7 @@ export function areaBounds(scope) {
 }
 
 function moveTo(scope, animate = true) {
+  animate = animate && !motionOff();
   const target = areaBounds(scope);
   const options = { animate, padding: [16, 16], maxZoom: scope === "local" ? 8 : 6 };
   if (target.bounds) map.fitBounds(target.bounds, options);
@@ -433,7 +441,7 @@ function hiveCard(hive) {
     more.type = "button";
     more.addEventListener("click", () => {
       map.closePopup();
-      map.setView([hive.lat, hive.lon], FACES_ZOOM);
+      map.setView([hive.lat, hive.lon], FACES_ZOOM, { animate: !motionOff() });
     });
     box.append(more);
   }

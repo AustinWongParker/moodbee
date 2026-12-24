@@ -271,3 +271,7 @@ body.has-tabbar .install-hint { bottom: calc(var(--tabbar-h) + .75rem + env(safe
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+/* The user turned animations off in Settings (js/motion.js) */
+html.no-motion *, html.no-motion *::before, html.no-motion *::after {
+  transition: none !important; animation: none !important; scroll-behavior: auto !important;
+}

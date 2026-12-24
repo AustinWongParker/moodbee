@@ -87,6 +87,8 @@ class User(db.Model):
     is_bot: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
     # Notes are sent to the Claude API only when this is True.
     ai_summary_opt_in: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Turns off every animation on the site (the flying bee, glows, map zooms) on all the user's devices.
+    animations_off: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     tokens = relationship("AuthToken", back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
     entries = relationship("MoodEntry", back_populates="user", cascade="all, delete-orphan", passive_deletes=True)
@@ -106,6 +108,7 @@ class User(db.Model):
                 if self.latitude is not None else None
             ),
             "ai_summary_opt_in": self.ai_summary_opt_in,
+            "animations_off": self.animations_off,
         }
 
 

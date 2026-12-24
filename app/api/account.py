@@ -1,7 +1,7 @@
 """The signed-in user's own account.
 
 GET    /api/me          profile
-PATCH  /api/me          {timezone?, ai_summary_opt_in?, location?: {latitude, longitude, place_name,
+PATCH  /api/me          {timezone?, ai_summary_opt_in?, animations_off?, location?: {latitude, longitude, place_name,
                         region?, country_code?, country_name?} | null}
 DELETE /api/me          {confirm: true}  deletes the account and all of its data
 GET    /api/me/export   everything we hold about the user, as JSON (sign-ins listed without their tokens)
@@ -59,6 +59,10 @@ def update_me():
         if not isinstance(data["ai_summary_opt_in"], bool):
             return jsonify(error="ai_summary_opt_in must be true or false."), 400
         user.ai_summary_opt_in = data["ai_summary_opt_in"]
+    if "animations_off" in data:
+        if not isinstance(data["animations_off"], bool):
+            return jsonify(error="animations_off must be true or false."), 400
+        user.animations_off = data["animations_off"]
     if "location" in data:
         loc = data["location"]
         old_place = (user.latitude, user.longitude)

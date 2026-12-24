@@ -1,7 +1,8 @@
-// Settings page: your area (for weather), time zone, AI summary opt-in, and account actions
+// Settings page: your area (for weather), time zone, AI summary opt-in, animations, and account actions
 // (sign out, sign out everywhere, export, delete).
 import { api } from "../api.js";
 import { session } from "../layout.js";
+import { setAnimationsOff } from "../motion.js";
 
 const errorBox = document.getElementById("settings-error");
 const status = document.getElementById("status");
@@ -204,6 +205,32 @@ aiToggle.addEventListener("change", async () => {
     say(aiToggle.checked ? "AI summaries turned on." : "AI summaries turned off.");
   } catch (err) {
     aiToggle.checked = !aiToggle.checked;
+    fail(err);
+  }
+});
+
+// --- Animations ---------------------------------------------------------------------------------
+
+const motionToggle = document.getElementById("motion-toggle");
+const motionState = document.getElementById("motion-state");
+const deviceReduces = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+function showMotionState() {
+  motionState.textContent = motionToggle.checked
+    ? (deviceReduces ? "On here, but this device asks for less motion, so moodbee stays still on it anyway."
+      : "On. The bee flies and check-ins glow.")
+    : "Off. Nothing on moodbee moves, on any of your devices.";
+}
+motionToggle.checked = !user?.animations_off;
+showMotionState();
+motionToggle.addEventListener("change", async () => {
+  const off = !motionToggle.checked;
+  try {
+    await saveMe({ animations_off: off });
+    setAnimationsOff(off);
+    showMotionState();
+    say(off ? "Animations turned off." : "Animations turned on.");
+  } catch (err) {
+    motionToggle.checked = !motionToggle.checked;
     fail(err);
   }
 });

@@ -147,3 +147,6 @@
   .dash-range span { min-height: 2.75rem; display: flex; align-items: center; }
   .dash-more a { display: inline-block; padding: .6rem 0; }
 }
+
+/* The flying bee (js/bee-flight.js): only the bee itself takes clicks */
+.bee-flight .bee-flight__alive { pointer-events: auto; cursor: pointer; }

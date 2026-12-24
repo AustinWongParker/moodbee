@@ -21,3 +21,13 @@ def test_area_rejects_bad_country_code(client):
              method="PATCH")
     assert r.status_code == 400
 
+
+
+def test_animations_setting(client):
+    user = sign_in(client)
+    assert user["animations_off"] is False
+    r = post(client, "/api/me", {"animations_off": True}, method="PATCH")
+    assert r.status_code == 200 and r.get_json()["user"]["animations_off"] is True
+    assert client.get("/api/me").get_json()["user"]["animations_off"] is True
+    for bad in ("yes", 1, None):
+        assert post(client, "/api/me", {"animations_off": bad}, method="PATCH").status_code == 400
